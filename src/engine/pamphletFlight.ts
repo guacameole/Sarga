@@ -737,6 +737,241 @@ export function createDuskVeilMaterial(params: {
   };
 }
 
+export type EyeBlinkMaterialHandle = {
+  material: THREE.MeshStandardMaterial;
+  setBlinkProgress: (t: number) => void;
+};
+
+/**
+ * Almond eyelid blink aperture shader: upper and lower curved lids sweep shut
+ * over the front face drawing, meet cleanly along an arched lash crease,
+ * then part open to reveal the black ruled grid and 9 white-ink poem lines.
+ */
+export function createEyeBlinkMaterial(params: {
+  frontMap: THREE.Texture;
+  backMap: THREE.Texture;
+  bumpMap: THREE.Texture;
+  emissiveIntensity?: number;
+}): EyeBlinkMaterialHandle {
+  const { frontMap, backMap, bumpMap, emissiveIntensity = 0.04 } = params;
+  const blinkUniforms = {
+    uBackMap: { value: backMap },
+    uBlinkT: { value: 0 },
+  };
+
+  const material = new THREE.MeshStandardMaterial({
+    map: frontMap,
+    bumpMap,
+    bumpScale: 0.008,
+    emissive: '#ffffff',
+    emissiveMap: frontMap,
+    emissiveIntensity,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBackMap = blinkUniforms.uBackMap;
+    shader.uniforms.uBlinkT = blinkUniforms.uBlinkT;
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uBackMap;
+        uniform float uBlinkT;
+
+        void evalBlinkState(
+          vec2 uv,
+          float blinkT,
+          out float insideEye,
+          out float showBack,
+          out float rimHighlight,
+          out float lidShadow
+        ) {
+          float dx = clamp( abs( uv.x - 0.50 ) / 0.56, 0.0, 1.0 );
+          float arch = pow( max( 0.0, 1.0 - dx * dx ), 0.68 );
+          float seamY = -0.05 * arch;
+          float relY = uv.y - 0.52;
+
+          float isOpening = step( 0.50, blinkT );
+          float closeU = smoothstep( 0.0, 0.47, blinkT );
+          float openU = smoothstep( 0.52, 1.0, blinkT );
+
+          float upperSpread = mix( 0.68 * ( 1.0 - closeU ), 0.72 * openU, isOpening );
+          float lowerSpread = mix( 0.60 * ( 1.0 - closeU ), 0.64 * openU, isOpening );
+          float cornerPad = mix( 0.14 * ( 1.0 - closeU ), 0.16 * openU, isOpening );
+
+          float upperBound = seamY + upperSpread * arch + cornerPad;
+          float lowerBound = seamY - lowerSpread * arch - cornerPad;
+
+          float dUpper = upperBound - relY;
+          float dLower = relY - lowerBound;
+          float soft = 0.015;
+          insideEye = smoothstep( -soft, soft, dUpper ) * smoothstep( -soft, soft, dLower );
+          // Keep full unobstructed front when blinkT == 0, full unobstructed back when blinkT == 1
+          float edgeClear = step( blinkT, 0.002 ) + step( 0.998, blinkT );
+          insideEye = clamp( insideEye + edgeClear, 0.0, 1.0 );
+
+          showBack = isOpening;
+          float blinkActive = smoothstep( 0.01, 0.08, blinkT ) * ( 1.0 - smoothstep( 0.92, 0.995, blinkT ) );
+          float rimUpper = exp( -pow( dUpper / 0.018, 2.0 ) );
+          float rimLower = exp( -pow( dLower / 0.018, 2.0 ) );
+          rimHighlight = clamp( ( rimUpper + rimLower ) * blinkActive, 0.0, 1.0 );
+          lidShadow = smoothstep( 0.0, 0.09, dUpper ) * 0.36 + 0.64;
+        }`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec4 frontSample = texture2D( map, vMapUv );
+          vec4 backSample = texture2D( uBackMap, vMapUv );
+          float insideEye;
+          float showBack;
+          float rimHighlight;
+          float lidShadow;
+          evalBlinkState( vMapUv, uBlinkT, insideEye, showBack, rimHighlight, lidShadow );
+
+          vec4 eyeContent = mix( frontSample, backSample, showBack );
+          // Soft cast shadow under upper descending eyelid over white cotton front
+          eyeContent.rgb *= mix( mix( 1.0, lidShadow, smoothstep( 0.02, 0.14, uBlinkT ) * ( 1.0 - showBack ) ), 1.0, showBack );
+
+          // Deep obsidian-velvet eyelid fold (matte dark charcoal matching card perimeter)
+          float foldGrad = 0.86 + 0.15 * smoothstep( 0.0, 0.55, abs( vMapUv.y - 0.52 ) );
+          vec4 lidSample = vec4( vec3( 0.011, 0.010, 0.013 ) * foldGrad, 1.0 );
+
+          vec4 blinkColor = mix( lidSample, eyeContent, insideEye );
+          blinkColor.rgb += mix( vec3( 0.44, 0.38, 0.32 ), vec3( 0.92, 0.78, 0.58 ), showBack ) * rimHighlight * 0.22;
+          diffuseColor *= blinkColor;
+        #endif`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#ifdef USE_MAP
+          #ifdef USE_EMISSIVEMAP
+            vec4 emFront = texture2D( map, vMapUv );
+            vec4 emBack = texture2D( uBackMap, vMapUv );
+            float emInside;
+            float emShowBack;
+            float emRim;
+            float emShadow;
+            evalBlinkState( vMapUv, uBlinkT, emInside, emShowBack, emRim, emShadow );
+            vec3 emEye = mix( emFront.rgb, emBack.rgb, emShowBack );
+            vec3 emLid = vec3( 0.006, 0.005, 0.007 );
+            totalEmissiveRadiance *= mix( emLid, emEye, emInside );
+            totalEmissiveRadiance += vec3( 0.82, 0.68, 0.48 ) * emRim * 0.10;
+          #endif
+        #endif`
+      );
+  };
+  material.customProgramCacheKey = () => 'face-eye-blink-v1';
+
+  return {
+    material,
+    setBlinkProgress: (t: number) => {
+      blinkUniforms.uBlinkT.value = clamp(t, 0, 1);
+    },
+  };
+}
+
+export type MakeRoomMaterialHandle = {
+  material: THREE.MeshStandardMaterial;
+  setRoomProgress: (t: number, elapsed: number) => void;
+};
+
+/**
+ * Center-outward diagonal parting curtain shader ("the world agreeing to make room"):
+ * opens symmetrically from a flowing instep axis with warm alta-crimson and antique-gold
+ * shimmer along the parting edges to reveal the ninth-line poem underneath.
+ */
+export function createMakeRoomMaterial(params: {
+  frontMap: THREE.Texture;
+  backMap: THREE.Texture;
+  bumpMap: THREE.Texture;
+  emissiveIntensity?: number;
+}): MakeRoomMaterialHandle {
+  const { frontMap, backMap, bumpMap, emissiveIntensity = 0.04 } = params;
+  const roomUniforms = {
+    uBackMap: { value: backMap },
+    uRoomSplit: { value: -0.02 },
+    uRoomTime: { value: 0 },
+  };
+
+  const material = new THREE.MeshStandardMaterial({
+    map: frontMap,
+    bumpMap,
+    bumpScale: 0.008,
+    emissive: '#ffffff',
+    emissiveMap: frontMap,
+    emissiveIntensity,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBackMap = roomUniforms.uBackMap;
+    shader.uniforms.uRoomSplit = roomUniforms.uRoomSplit;
+    shader.uniforms.uRoomTime = roomUniforms.uRoomTime;
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uBackMap;
+        uniform float uRoomSplit;
+        uniform float uRoomTime;`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec4 frontSample = texture2D( map, vMapUv );
+          vec4 backSample = texture2D( uBackMap, vMapUv );
+          float swayWave = sin( vMapUv.y * 5.0 + uRoomTime * 1.8 ) * 0.022
+            + cos( vMapUv.y * 2.6 - uRoomTime * 1.2 ) * 0.010;
+          float axisDist = abs( ( vMapUv.x - 0.5 ) + ( vMapUv.y - 0.5 ) * 0.28 + swayWave );
+          float revealRoom = 1.0 - smoothstep( uRoomSplit - 0.042, uRoomSplit + 0.020, axisDist );
+          float roomGate = smoothstep( -0.01, 0.04, uRoomSplit ) * ( 1.0 - smoothstep( 0.62, 0.72, uRoomSplit ) );
+          float altaCrest = exp( -pow( ( axisDist - uRoomSplit ) / 0.024, 2.0 ) ) * roomGate;
+          float goldRim = exp( -pow( ( axisDist - ( uRoomSplit - 0.012 ) ) / 0.015, 2.0 ) ) * roomGate;
+          vec4 roomColor = mix( frontSample, backSample, revealRoom );
+          roomColor.rgb += vec3( 0.68, 0.16, 0.21 ) * altaCrest * 0.38;
+          roomColor.rgb += vec3( 0.94, 0.78, 0.42 ) * goldRim * 0.28;
+          diffuseColor *= roomColor;
+        #endif`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#ifdef USE_MAP
+          #ifdef USE_EMISSIVEMAP
+            vec4 emFront = texture2D( map, vMapUv );
+            vec4 emBack = texture2D( uBackMap, vMapUv );
+            float emWave = sin( vMapUv.y * 5.0 + uRoomTime * 1.8 ) * 0.022
+              + cos( vMapUv.y * 2.6 - uRoomTime * 1.2 ) * 0.010;
+            float emDist = abs( ( vMapUv.x - 0.5 ) + ( vMapUv.y - 0.5 ) * 0.28 + emWave );
+            float emReveal = 1.0 - smoothstep( uRoomSplit - 0.042, uRoomSplit + 0.020, emDist );
+            float emCrest = exp( -pow( ( emDist - uRoomSplit ) / 0.022, 2.0 ) )
+              * smoothstep( -0.01, 0.04, uRoomSplit )
+              * ( 1.0 - smoothstep( 0.62, 0.72, uRoomSplit ) );
+            totalEmissiveRadiance *= mix( emFront.rgb, emBack.rgb, emReveal );
+            totalEmissiveRadiance += vec3( 0.84, 0.48, 0.26 ) * emCrest * 0.18;
+          #endif
+        #endif`
+      );
+  };
+  material.customProgramCacheKey = () => 'leg-make-room-v1';
+
+  return {
+    material,
+    setRoomProgress: (t: number, elapsed: number) => {
+      const clampedT = clamp(t, 0, 1);
+      roomUniforms.uRoomSplit.value = -0.02 + 0.74 * clampedT;
+      roomUniforms.uRoomTime.value = elapsed;
+    },
+  };
+}
+
 /**
  * Shared handwritten line renderer used across keepsake letters so
  * La Belle Aurore maintains consistent delicate white-ink nib weight and proportions.

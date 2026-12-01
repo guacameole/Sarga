@@ -10,20 +10,18 @@ import type { ScrollStageState } from '@/lib/scrollTimeline';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
+  createEyeBlinkMaterial,
   createPamphletFlightRig,
-  createWipeMaterial,
   extractGraphiteDrawingCanvas,
   paintCardBumpMap,
   paintExtractedDrawingCentered,
   paintFittedHandwritingLine,
-  pickRandomWipeDirection,
   type ExtractedGraphiteDrawing,
 } from './pamphletFlight';
 
 export interface FacePamphletActor {
   trayRestAnchor: THREE.Group;
   group: THREE.Group;
-  wipeDir: THREE.Vector2;
   setPoemFont: (fontFamily: string) => void;
   update: (params: {
     dt: number;
@@ -200,15 +198,14 @@ function paintBackCanvas(
 }
 
 /**
- * Sixth keepsake pamphlet ("Face / Eye") seated at the very bottom beneath Threshold/Bindi:
- * transitions smoothly via the iridescent peacock feather wipe from graphite sketch to white-ink poem.
+ * Sixth keepsake pamphlet ("Face / Eye") seated above Temple Dusk (7th) and beneath Threshold (5th):
+ * transitions smoothly via a slow almond eye blink closing over the face study
+ * and opening into the 9-line handwritten poem.
  */
 export function createFacePamphletActor(
-  initialPoemFont: string,
-  randSeed: number = Math.random()
+  initialPoemFont: string
 ): FacePamphletActor {
   let activePoemFont = initialPoemFont;
-  const wipeDir = pickRandomWipeDirection(randSeed);
 
   const frontCanvas = document.createElement('canvas');
   frontCanvas.width = CANVAS_W;
@@ -263,12 +260,10 @@ export function createFacePamphletActor(
   bumpMap.wrapS = THREE.RepeatWrapping;
   bumpMap.wrapT = THREE.RepeatWrapping;
 
-  const { material: frontMat, setWipeProgress } = createWipeMaterial({
+  const { material: frontMat, setBlinkProgress } = createEyeBlinkMaterial({
     frontMap,
     backMap,
     bumpMap,
-    wipeDir,
-    edgeStyle: 'pencil',
     emissiveIntensity: 0.04,
   });
 
@@ -310,9 +305,9 @@ export function createFacePamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(cardMesh);
 
-  // Seated strictly above Dusk (top 0.0075) and beneath Threshold/Bindi (bottom 0.0185)
+  // Seated strictly above Dusk (top 0.0145) and beneath Threshold/Bindi (bottom 0.0245)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.013, 0.0);
+  trayRestAnchor.position.set(0.0, 0.019, 0.0);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.024, 0.0));
 
   const flightRig = createPamphletFlightRig({
@@ -338,12 +333,11 @@ export function createFacePamphletActor(
     },
   });
 
-  let smoothWipe = 0;
+  let smoothBlink = 0;
 
   return {
     trayRestAnchor,
     group: rootGroup,
-    wipeDir,
     setPoemFont: (fontFamily: string) => {
       activePoemFont = fontFamily;
       if (backCtx) {
@@ -353,15 +347,15 @@ export function createFacePamphletActor(
     },
     update: ({ dt, stage, camera }) => {
       const target = stage.sixthCardWipeProgress;
-      smoothWipe =
-        target >= 0.9995 && smoothWipe > 0.996
+      smoothBlink =
+        target >= 0.9995 && smoothBlink > 0.996
           ? 1
-          : target <= 0.0005 && smoothWipe < 0.002
+          : target <= 0.0005 && smoothBlink < 0.002
             ? 0
-            : damp(smoothWipe, target, 7.2, dt);
+            : damp(smoothBlink, target, 8.5, dt);
 
-      const cardT = clamp((smoothWipe - 0.14) / 0.72, 0, 1);
-      setWipeProgress(cardT);
+      const blinkT = clamp((smoothBlink - 0.1) / 0.8, 0, 1);
+      setBlinkProgress(blinkT);
 
       flightRig.updateTransform({
         object: rootGroup,

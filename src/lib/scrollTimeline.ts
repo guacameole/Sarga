@@ -29,6 +29,9 @@ export interface ScrollStageState {
   seventhCardLiftProgress: number;
   seventhCardVeilProgress: number;
   seventhCardFlyOffProgress: number;
+  eighthCardLiftProgress: number;
+  eighthCardPartProgress: number;
+  eighthCardFlyOffProgress: number;
   backdropDim: number;
   isReadingCover: boolean;
   isReadingLetter: boolean;
@@ -44,6 +47,8 @@ export interface ScrollStageState {
   isReadingSixthBack: boolean;
   isReadingSeventhFront: boolean;
   isReadingSeventhBack: boolean;
+  isReadingEighthFront: boolean;
+  isReadingEighthBack: boolean;
   isReading: boolean;
   isFlownOff: boolean;
 }
@@ -54,95 +59,96 @@ function smoothstep(t: number): number {
 }
 
 /**
- * Maps normalized scroll progress [0, 1] across all seven keepsakes:
- * 1. Crimson ribbon unwraps, spirals bottom-to-top around box, and exits (0.005 -> 0.056)
- * 2. Kraft box lid untucks and opens backward revealing the stacked keepsakes (0.044 -> 0.090)
- * 3. 1st pamphlet (Trikala): lifts, unfolds with crimson clasp ribbon, pans to read, flies off (0.100 -> 0.246)
- * 4. 2nd pamphlet (Two Points): lifts, turns 180 deg via Golden Sutra Thread, flies off (0.246 -> 0.364)
- * 5. 3rd pamphlet (Flute): lifts, wipes front->back via peacock feather, flies off (0.364 -> 0.482)
- * 6. 4th pamphlet (Devi): lifts, unrolls 4 inward panels, reveals "Sarga" via Diya flame, flies off (0.482 -> 0.628)
- * 7. 5th pamphlet (Threshold / Bindi): lifts, opens Kumkum Bindu Lotus iris aperture, flies off (0.628 -> 0.746)
- * 8. 6th pamphlet (Face / Eye): lifts, cross-hatch shades via Artist Pencil + Parijat, flies off (0.746 -> 0.864)
- * 9. 7th pamphlet (Temple Dusk / Carved): lifts, unveils via dusk amber light-wash & silk veil, flies off (0.864 -> 0.995)
+ * Maps normalized scroll progress [0, 1] across all eight keepsakes:
+ * 1. Crimson ribbon unwraps, spirals around box, exits (0.004 -> 0.048)
+ * 2. Kraft box lid untucks and opens backward (0.038 -> 0.080)
+ * 3. 1st (Trikala): lifts, unfolds with crimson ribbon, pans, flies off (0.090 -> 0.220)
+ * 4. 2nd (Two Points): lifts, turns 180 deg via Golden Sutra Thread, flies off (0.220 -> 0.324)
+ * 5. 3rd (Flute): lifts, wipes front->back via peacock feather, flies off (0.324 -> 0.428)
+ * 6. 4th (Devi): lifts, unrolls 4 inward panels, reveals Sarga via Diya flame, flies off (0.428 -> 0.558)
+ * 7. 5th (Threshold / Bindi): lifts, opens Kumkum Bindu Lotus iris aperture, flies off (0.558 -> 0.662)
+ * 8. 6th (Face / Eye): lifts, slow almond eye blink into 9-line poem, flies off (0.662 -> 0.766)
+ * 9. 7th (Temple Dusk): lifts, dusk amber silk veil light-wash into 8-line poem, flies off (0.766 -> 0.870)
+ * 10. 8th (Leg / Gesture): lifts, ghungroo anklet + parting make-room veil into 9-line poem, clears (0.870 -> 0.995)
  */
 export function computeScrollStage(rawProgress: number): ScrollStageState {
   const p = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
 
-  const ribbonUnwrapProgress = smoothstep((p - 0.005) / 0.051);
-  const boxOpenProgress = smoothstep((p - 0.044) / 0.046);
+  const ribbonUnwrapProgress = smoothstep((p - 0.004) / 0.044);
+  const boxOpenProgress = smoothstep((p - 0.038) / 0.042);
 
-  const pamphletLiftProgress = clamp((p - 0.1) / 0.028, 0, 1);
-  const ribbonGuideProgress = clamp((p - 0.138) / 0.056, 0, 1);
-  const pamphletUnfoldProgress = smoothstep((p - 0.146) / 0.034);
-  const pamphletReadPanProgress = smoothstep((p - 0.184) / 0.034);
-  const pamphletFlyOffProgress = clamp((p - 0.226) / 0.02, 0, 1);
+  const pamphletLiftProgress = clamp((p - 0.09) / 0.024, 0, 1);
+  const ribbonGuideProgress = clamp((p - 0.124) / 0.048, 0, 1);
+  const pamphletUnfoldProgress = smoothstep((p - 0.13) / 0.03);
+  const pamphletReadPanProgress = smoothstep((p - 0.164) / 0.03);
+  const pamphletFlyOffProgress = clamp((p - 0.202) / 0.018, 0, 1);
 
-  const secondLiftProgress = clamp((p - 0.246) / 0.028, 0, 1);
-  const secondFlipProgress = smoothstep((p - 0.292) / 0.032);
-  const secondFlyOffProgress = clamp((p - 0.346) / 0.018, 0, 1);
+  const secondLiftProgress = clamp((p - 0.22) / 0.024, 0, 1);
+  const secondFlipProgress = smoothstep((p - 0.26) / 0.028);
+  const secondFlyOffProgress = clamp((p - 0.308) / 0.016, 0, 1);
 
-  const thirdLiftProgress = clamp((p - 0.364) / 0.028, 0, 1);
-  const thirdWipeProgress = smoothstep((p - 0.41) / 0.032);
-  const thirdFlyOffProgress = clamp((p - 0.464) / 0.018, 0, 1);
+  const thirdLiftProgress = clamp((p - 0.324) / 0.024, 0, 1);
+  const thirdWipeProgress = smoothstep((p - 0.364) / 0.028);
+  const thirdFlyOffProgress = clamp((p - 0.412) / 0.016, 0, 1);
 
-  const fourthLiftProgress = clamp((p - 0.482) / 0.028, 0, 1);
-  const fourthUnfoldProgress = smoothstep((p - 0.526) / 0.032);
-  const fourthReadPanProgress = smoothstep((p - 0.562) / 0.022);
-  const sargaRevealProgress = smoothstep((p - 0.586) / 0.02);
-  const fourthFlyOffProgress = clamp((p - 0.61) / 0.018, 0, 1);
+  const fourthLiftProgress = clamp((p - 0.428) / 0.024, 0, 1);
+  const fourthUnfoldProgress = smoothstep((p - 0.468) / 0.028);
+  const fourthReadPanProgress = smoothstep((p - 0.5) / 0.018);
+  const sargaRevealProgress = smoothstep((p - 0.52) / 0.018);
+  const fourthFlyOffProgress = clamp((p - 0.542) / 0.016, 0, 1);
 
-  const fifthCardLiftProgress = clamp((p - 0.628) / 0.028, 0, 1);
-  const fifthCardFlipProgress = smoothstep((p - 0.674) / 0.032);
-  const fifthCardFlyOffProgress = clamp((p - 0.728) / 0.018, 0, 1);
+  const fifthCardLiftProgress = clamp((p - 0.558) / 0.024, 0, 1);
+  const fifthCardFlipProgress = smoothstep((p - 0.598) / 0.028);
+  const fifthCardFlyOffProgress = clamp((p - 0.646) / 0.016, 0, 1);
 
-  const sixthCardLiftProgress = clamp((p - 0.746) / 0.028, 0, 1);
-  const sixthCardWipeProgress = smoothstep((p - 0.792) / 0.032);
-  const sixthCardFlyOffProgress = clamp((p - 0.846) / 0.018, 0, 1);
+  const sixthCardLiftProgress = clamp((p - 0.662) / 0.024, 0, 1);
+  const sixthCardWipeProgress = smoothstep((p - 0.702) / 0.028);
+  const sixthCardFlyOffProgress = clamp((p - 0.75) / 0.016, 0, 1);
 
-  const seventhCardLiftProgress = clamp((p - 0.864) / 0.03, 0, 1);
-  const seventhCardVeilProgress = smoothstep((p - 0.916) / 0.034);
-  const seventhCardFlyOffProgress = clamp((p - 0.976) / 0.019, 0, 1);
+  const seventhCardLiftProgress = clamp((p - 0.766) / 0.024, 0, 1);
+  const seventhCardVeilProgress = smoothstep((p - 0.806) / 0.028);
+  const seventhCardFlyOffProgress = clamp((p - 0.854) / 0.016, 0, 1);
 
-  const dimFirst =
-    smoothstep((p - 0.11) / 0.02) * (1 - smoothstep((p - 0.222) / 0.02));
-  const dimSecond =
-    smoothstep((p - 0.256) / 0.02) * (1 - smoothstep((p - 0.342) / 0.018));
-  const dimThird =
-    smoothstep((p - 0.374) / 0.02) * (1 - smoothstep((p - 0.46) / 0.018));
-  const dimFourth =
-    smoothstep((p - 0.492) / 0.02) * (1 - smoothstep((p - 0.606) / 0.018));
-  const dimFifth =
-    smoothstep((p - 0.638) / 0.02) * (1 - smoothstep((p - 0.724) / 0.018));
-  const dimSixth =
-    smoothstep((p - 0.756) / 0.02) * (1 - smoothstep((p - 0.842) / 0.018));
-  const dimSeventh =
-    smoothstep((p - 0.874) / 0.02) * (1 - smoothstep((p - 0.972) / 0.018));
+  const eighthCardLiftProgress = clamp((p - 0.87) / 0.026, 0, 1);
+  const eighthCardPartProgress = smoothstep((p - 0.914) / 0.032);
+  const eighthCardFlyOffProgress = clamp((p - 0.976) / 0.019, 0, 1);
+
+  const dim1 =
+    smoothstep((p - 0.098) / 0.016) * (1 - smoothstep((p - 0.198) / 0.016));
+  const dim2 =
+    smoothstep((p - 0.228) / 0.016) * (1 - smoothstep((p - 0.304) / 0.016));
+  const dim3 =
+    smoothstep((p - 0.332) / 0.016) * (1 - smoothstep((p - 0.408) / 0.016));
+  const dim4 =
+    smoothstep((p - 0.436) / 0.016) * (1 - smoothstep((p - 0.538) / 0.016));
+  const dim5 =
+    smoothstep((p - 0.566) / 0.016) * (1 - smoothstep((p - 0.642) / 0.016));
+  const dim6 =
+    smoothstep((p - 0.67) / 0.016) * (1 - smoothstep((p - 0.746) / 0.016));
+  const dim7 =
+    smoothstep((p - 0.774) / 0.016) * (1 - smoothstep((p - 0.85) / 0.016));
+  const dim8 =
+    smoothstep((p - 0.878) / 0.016) * (1 - smoothstep((p - 0.972) / 0.016));
 
   const backdropDim =
-    Math.max(
-      dimFirst,
-      dimSecond,
-      dimThird,
-      dimFourth,
-      dimFifth,
-      dimSixth,
-      dimSeventh
-    ) * 0.66;
+    Math.max(dim1, dim2, dim3, dim4, dim5, dim6, dim7, dim8) * 0.66;
 
-  const isReadingCover = p >= 0.126 && p < 0.146;
-  const isReadingLetter = p >= 0.182 && p < 0.226;
-  const isReadingSecondFront = p >= 0.272 && p < 0.292;
-  const isReadingSecondBack = p >= 0.324 && p < 0.346;
-  const isReadingThirdFront = p >= 0.39 && p < 0.41;
-  const isReadingThirdBack = p >= 0.442 && p < 0.464;
-  const isReadingFourthCover = p >= 0.506 && p < 0.526;
-  const isReadingFourthLetter = p >= 0.56 && p < 0.61;
-  const isReadingFifthFront = p >= 0.654 && p < 0.674;
-  const isReadingFifthBack = p >= 0.706 && p < 0.728;
-  const isReadingSixthFront = p >= 0.772 && p < 0.792;
-  const isReadingSixthBack = p >= 0.824 && p < 0.846;
-  const isReadingSeventhFront = p >= 0.892 && p < 0.916;
-  const isReadingSeventhBack = p >= 0.95 && p < 0.976;
+  const isReadingCover = p >= 0.112 && p < 0.13;
+  const isReadingLetter = p >= 0.162 && p < 0.202;
+  const isReadingSecondFront = p >= 0.242 && p < 0.26;
+  const isReadingSecondBack = p >= 0.288 && p < 0.308;
+  const isReadingThirdFront = p >= 0.346 && p < 0.364;
+  const isReadingThirdBack = p >= 0.392 && p < 0.412;
+  const isReadingFourthCover = p >= 0.45 && p < 0.468;
+  const isReadingFourthLetter = p >= 0.498 && p < 0.542;
+  const isReadingFifthFront = p >= 0.58 && p < 0.598;
+  const isReadingFifthBack = p >= 0.626 && p < 0.646;
+  const isReadingSixthFront = p >= 0.684 && p < 0.702;
+  const isReadingSixthBack = p >= 0.73 && p < 0.75;
+  const isReadingSeventhFront = p >= 0.788 && p < 0.806;
+  const isReadingSeventhBack = p >= 0.834 && p < 0.854;
+  const isReadingEighthFront = p >= 0.894 && p < 0.914;
+  const isReadingEighthBack = p >= 0.946 && p < 0.976;
 
   return {
     scrollProgress: p,
@@ -173,6 +179,9 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     seventhCardLiftProgress,
     seventhCardVeilProgress,
     seventhCardFlyOffProgress,
+    eighthCardLiftProgress,
+    eighthCardPartProgress,
+    eighthCardFlyOffProgress,
     backdropDim,
     isReadingCover,
     isReadingLetter,
@@ -188,6 +197,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     isReadingSixthBack,
     isReadingSeventhFront,
     isReadingSeventhBack,
+    isReadingEighthFront,
+    isReadingEighthBack,
     isReading:
       isReadingCover ||
       isReadingLetter ||
@@ -202,7 +213,9 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
       isReadingSixthFront ||
       isReadingSixthBack ||
       isReadingSeventhFront ||
-      isReadingSeventhBack,
+      isReadingSeventhBack ||
+      isReadingEighthFront ||
+      isReadingEighthBack,
     isFlownOff: p >= 0.992,
   };
 }

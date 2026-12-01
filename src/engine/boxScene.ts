@@ -1,14 +1,16 @@
 import * as THREE from 'three';
+import { createAnkletGestureActor } from './ankletGestureActor';
 import { createBinduApertureActor } from './binduApertureActor';
 import { createDeviPamphletActor } from './deviPamphletActor';
 import { createDiyaFlameActor } from './diyaFlameActor';
 import { createDuskPamphletActor } from './duskPamphletActor';
 import { createDuskVeilActor } from './duskVeilActor';
+import { createEyeBlinkActor } from './eyeBlinkActor';
 import { createFacePamphletActor } from './facePamphletActor';
 import { createFlutePamphletActor } from './flutePamphletActor';
 import { createGoldenThreadActor } from './goldenThreadActor';
-import { createGraphitePencilActor } from './graphitePencilActor';
 import { createKraftTextures } from './kraftTexture';
+import { createLegPamphletActor } from './legPamphletActor';
 import { createMailerBoxModel } from './mailerBoxGeometry';
 import { createPeacockFeatherActor } from './peacockFeatherActor';
 import { createRibbonActor } from './ribbonActor';
@@ -23,6 +25,7 @@ import { computeTuckTopKinematics } from '@/lib/boxKinematics';
 import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
+import { LEG_DIMENSIONS } from '@/lib/legPamphletData';
 import { computeScrollStage, type ScrollStageState } from '@/lib/scrollTimeline';
 import { THRESHOLD_DIMENSIONS } from '@/lib/thresholdPamphletData';
 import { TWO_POINTS_DIMENSIONS } from '@/lib/twoPointsPamphletData';
@@ -256,6 +259,10 @@ export function mountAsciiBoxScene(
   boxParts.papersAnchor.add(duskPamphlet.trayRestAnchor);
   scene3d.add(duskPamphlet.group);
 
+  const legPamphlet = createLegPamphletActor(readTwoPointsPoemFont());
+  boxParts.papersAnchor.add(legPamphlet.trayRestAnchor);
+  scene3d.add(legPamphlet.group);
+
   const deviPamphlet = createDeviPamphletActor(readTwoPointsPoemFont());
   boxParts.papersAnchor.add(deviPamphlet.trayRestAnchor);
   scene3d.add(deviPamphlet.group);
@@ -272,11 +279,14 @@ export function mountAsciiBoxScene(
   const binduAperture = createBinduApertureActor();
   scene3d.add(binduAperture.group);
 
-  const graphitePencil = createGraphitePencilActor();
-  scene3d.add(graphitePencil.group);
+  const eyeBlink = createEyeBlinkActor();
+  scene3d.add(eyeBlink.group);
 
   const duskVeil = createDuskVeilActor();
   scene3d.add(duskVeil.group);
+
+  const ankletGesture = createAnkletGestureActor();
+  scene3d.add(ankletGesture.group);
 
   const ribbon = createRibbonActor();
   boxParts.root.add(ribbon.boxAttachAnchor);
@@ -297,6 +307,7 @@ export function mountAsciiBoxScene(
       document.fonts.load(`56px ${twoPointsFont}`, 'First, the point'),
       document.fonts.load(`56px ${twoPointsFont}`, 'Now closer,'),
       document.fonts.load(`56px ${twoPointsFont}`, 'No cloth, no veil'),
+      document.fonts.load(`55px ${twoPointsFont}`, 'The long bare line'),
       document.fonts.load(`52px ${twoPointsFont}`, 'Devi (noun)'),
       document.fonts.ready,
     ]).then(() => {
@@ -308,6 +319,7 @@ export function mountAsciiBoxScene(
         thresholdPamphlet.setPoemFont(poemFont);
         facePamphlet.setPoemFont(poemFont);
         duskPamphlet.setPoemFont(poemFont);
+        legPamphlet.setPoemFont(poemFont);
         deviPamphlet.setLetterFont(poemFont);
       }
     });
@@ -431,6 +443,7 @@ export function mountAsciiBoxScene(
     thresholdPamphlet.update({ dt, stage, camera });
     facePamphlet.update({ dt, stage, camera });
     duskPamphlet.update({ dt, elapsed, stage, camera });
+    legPamphlet.update({ dt, elapsed, stage, camera });
     deviPamphlet.update({ dt, stage, camera });
     trikalaPamphlet.group.updateMatrixWorld(true);
     twoPointsPamphlet.group.updateMatrixWorld(true);
@@ -438,6 +451,7 @@ export function mountAsciiBoxScene(
     thresholdPamphlet.group.updateMatrixWorld(true);
     facePamphlet.group.updateMatrixWorld(true);
     duskPamphlet.group.updateMatrixWorld(true);
+    legPamphlet.group.updateMatrixWorld(true);
     deviPamphlet.group.updateMatrixWorld(true);
 
     peacockFeather.update({
@@ -484,13 +498,12 @@ export function mountAsciiBoxScene(
       cardWidth: THRESHOLD_DIMENSIONS.width,
       cardDepth: THRESHOLD_DIMENSIONS.depth,
     });
-    graphitePencil.update({
+    eyeBlink.update({
       dt,
       elapsed,
       camera,
-      wipeProgress: stage.sixthCardWipeProgress,
+      blinkProgress: stage.sixthCardWipeProgress,
       cardGroup: facePamphlet.group,
-      wipeDir: facePamphlet.wipeDir,
       cardWidth: FACE_DIMENSIONS.width,
       cardDepth: FACE_DIMENSIONS.depth,
     });
@@ -502,6 +515,15 @@ export function mountAsciiBoxScene(
       cardGroup: duskPamphlet.group,
       cardWidth: DUSK_DIMENSIONS.width,
       cardDepth: DUSK_DIMENSIONS.depth,
+    });
+    ankletGesture.update({
+      dt,
+      elapsed,
+      camera,
+      partProgress: stage.eighthCardPartProgress,
+      cardGroup: legPamphlet.group,
+      cardWidth: LEG_DIMENSIONS.width,
+      cardDepth: LEG_DIMENSIONS.depth,
     });
     ribbon.update({
       dt,
@@ -544,6 +566,9 @@ export function mountAsciiBoxScene(
     duskPamphlet.group.visible =
       stage.sixthCardLiftProgress > 0.05 &&
       stage.seventhCardFlyOffProgress < 0.99;
+    legPamphlet.group.visible =
+      stage.seventhCardLiftProgress > 0.05 &&
+      stage.eighthCardFlyOffProgress < 0.99;
     motesBundle.group.visible = stage.boxOpenProgress > 0.04;
     motesBundle.material.opacity = stage.boxOpenProgress * 0.45;
     boxParts.setBackdropDim(stage.backdropDim);
@@ -579,13 +604,15 @@ export function mountAsciiBoxScene(
       thresholdPamphlet.dispose();
       facePamphlet.dispose();
       duskPamphlet.dispose();
+      legPamphlet.dispose();
       deviPamphlet.dispose();
       peacockFeather.dispose();
       goldenThread.dispose();
       diyaFlame.dispose();
       binduAperture.dispose();
-      graphitePencil.dispose();
+      eyeBlink.dispose();
       duskVeil.dispose();
+      ankletGesture.dispose();
       ribbon.dispose();
       boxParts.dispose();
       motesBundle.dispose();
