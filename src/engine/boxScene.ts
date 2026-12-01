@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createBinduApertureActor } from './binduApertureActor';
 import { createDeviPamphletActor } from './deviPamphletActor';
 import { createDiyaFlameActor } from './diyaFlameActor';
+import { createDuskPamphletActor } from './duskPamphletActor';
+import { createDuskVeilActor } from './duskVeilActor';
 import { createFacePamphletActor } from './facePamphletActor';
 import { createFlutePamphletActor } from './flutePamphletActor';
 import { createGoldenThreadActor } from './goldenThreadActor';
@@ -18,6 +20,7 @@ import {
 import { createTwoPointsPamphletActor } from './twoPointsPamphletActor';
 import { clamp, damp, nearestAngleTarget } from '@/lib/asciiRamp';
 import { computeTuckTopKinematics } from '@/lib/boxKinematics';
+import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
 import { computeScrollStage, type ScrollStageState } from '@/lib/scrollTimeline';
@@ -249,6 +252,10 @@ export function mountAsciiBoxScene(
   boxParts.papersAnchor.add(facePamphlet.trayRestAnchor);
   scene3d.add(facePamphlet.group);
 
+  const duskPamphlet = createDuskPamphletActor(readTwoPointsPoemFont());
+  boxParts.papersAnchor.add(duskPamphlet.trayRestAnchor);
+  scene3d.add(duskPamphlet.group);
+
   const deviPamphlet = createDeviPamphletActor(readTwoPointsPoemFont());
   boxParts.papersAnchor.add(deviPamphlet.trayRestAnchor);
   scene3d.add(deviPamphlet.group);
@@ -268,6 +275,9 @@ export function mountAsciiBoxScene(
   const graphitePencil = createGraphitePencilActor();
   scene3d.add(graphitePencil.group);
 
+  const duskVeil = createDuskVeilActor();
+  scene3d.add(duskVeil.group);
+
   const ribbon = createRibbonActor();
   boxParts.root.add(ribbon.boxAttachAnchor);
   scene3d.add(ribbon.group);
@@ -286,6 +296,7 @@ export function mountAsciiBoxScene(
       document.fonts.load(`103px ${twoPointsFont}`, 'He plays'),
       document.fonts.load(`56px ${twoPointsFont}`, 'First, the point'),
       document.fonts.load(`56px ${twoPointsFont}`, 'Now closer,'),
+      document.fonts.load(`56px ${twoPointsFont}`, 'No cloth, no veil'),
       document.fonts.load(`52px ${twoPointsFont}`, 'Devi (noun)'),
       document.fonts.ready,
     ]).then(() => {
@@ -296,6 +307,7 @@ export function mountAsciiBoxScene(
         flutePamphlet.setPoemFont(poemFont);
         thresholdPamphlet.setPoemFont(poemFont);
         facePamphlet.setPoemFont(poemFont);
+        duskPamphlet.setPoemFont(poemFont);
         deviPamphlet.setLetterFont(poemFont);
       }
     });
@@ -418,12 +430,14 @@ export function mountAsciiBoxScene(
     flutePamphlet.update({ dt, stage, camera });
     thresholdPamphlet.update({ dt, stage, camera });
     facePamphlet.update({ dt, stage, camera });
+    duskPamphlet.update({ dt, elapsed, stage, camera });
     deviPamphlet.update({ dt, stage, camera });
     trikalaPamphlet.group.updateMatrixWorld(true);
     twoPointsPamphlet.group.updateMatrixWorld(true);
     flutePamphlet.group.updateMatrixWorld(true);
     thresholdPamphlet.group.updateMatrixWorld(true);
     facePamphlet.group.updateMatrixWorld(true);
+    duskPamphlet.group.updateMatrixWorld(true);
     deviPamphlet.group.updateMatrixWorld(true);
 
     peacockFeather.update({
@@ -480,6 +494,15 @@ export function mountAsciiBoxScene(
       cardWidth: FACE_DIMENSIONS.width,
       cardDepth: FACE_DIMENSIONS.depth,
     });
+    duskVeil.update({
+      dt,
+      elapsed,
+      camera,
+      veilProgress: stage.seventhCardVeilProgress,
+      cardGroup: duskPamphlet.group,
+      cardWidth: DUSK_DIMENSIONS.width,
+      cardDepth: DUSK_DIMENSIONS.depth,
+    });
     ribbon.update({
       dt,
       elapsed,
@@ -518,6 +541,9 @@ export function mountAsciiBoxScene(
       stage.fourthLiftProgress > 0.05 && stage.fifthCardFlyOffProgress < 0.99;
     facePamphlet.group.visible =
       stage.fifthCardLiftProgress > 0.05 && stage.sixthCardFlyOffProgress < 0.99;
+    duskPamphlet.group.visible =
+      stage.sixthCardLiftProgress > 0.05 &&
+      stage.seventhCardFlyOffProgress < 0.99;
     motesBundle.group.visible = stage.boxOpenProgress > 0.04;
     motesBundle.material.opacity = stage.boxOpenProgress * 0.45;
     boxParts.setBackdropDim(stage.backdropDim);
@@ -552,12 +578,14 @@ export function mountAsciiBoxScene(
       flutePamphlet.dispose();
       thresholdPamphlet.dispose();
       facePamphlet.dispose();
+      duskPamphlet.dispose();
       deviPamphlet.dispose();
       peacockFeather.dispose();
       goldenThread.dispose();
       diyaFlame.dispose();
       binduAperture.dispose();
       graphitePencil.dispose();
+      duskVeil.dispose();
       ribbon.dispose();
       boxParts.dispose();
       motesBundle.dispose();

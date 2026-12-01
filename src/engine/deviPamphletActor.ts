@@ -582,9 +582,9 @@ export function createDeviPamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(foldOffsetGroup);
 
-  // Seated strictly above Threshold/Bindi (top 0.0185) and beneath Flute (bottom 0.058)
+  // Seated strictly above Threshold/Bindi (top 0.0255) and beneath Flute (bottom 0.058)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.026, 0.02);
+  trayRestAnchor.position.set(0.0, 0.034, 0.02);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.032, 0.0));
 
   const flightRig = createPamphletFlightRig({

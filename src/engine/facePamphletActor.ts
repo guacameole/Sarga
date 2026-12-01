@@ -310,9 +310,9 @@ export function createFacePamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(cardMesh);
 
-  // Seated cleanly at the bottom of tray stack beneath Threshold/Bindi (bottom 0.0115)
+  // Seated strictly above Dusk (top 0.0075) and beneath Threshold/Bindi (bottom 0.0185)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.006, 0.0);
+  trayRestAnchor.position.set(0.0, 0.013, 0.0);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.024, 0.0));
 
   const flightRig = createPamphletFlightRig({

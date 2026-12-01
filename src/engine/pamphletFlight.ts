@@ -638,6 +638,105 @@ export function createRadialApertureMaterial(params: {
   };
 }
 
+export type DuskVeilMaterialHandle = {
+  material: THREE.MeshStandardMaterial;
+  setVeilProgress: (t: number, elapsed: number) => void;
+};
+
+/**
+ * Rising sandstone-amber twilight veil shader sweeping smoothly from bottom
+ * to top across the carved-form portrait ("lit like a temple wall at dusk").
+ */
+export function createDuskVeilMaterial(params: {
+  frontMap: THREE.Texture;
+  backMap: THREE.Texture;
+  bumpMap: THREE.Texture;
+  emissiveIntensity?: number;
+}): DuskVeilMaterialHandle {
+  const { frontMap, backMap, bumpMap, emissiveIntensity = 0.04 } = params;
+  const veilUniforms = {
+    uBackMap: { value: backMap },
+    uVeilEdge: { value: -0.18 },
+    uVeilTime: { value: 0 },
+  };
+
+  const material = new THREE.MeshStandardMaterial({
+    map: frontMap,
+    bumpMap,
+    bumpScale: 0.008,
+    emissive: '#ffffff',
+    emissiveMap: frontMap,
+    emissiveIntensity,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBackMap = veilUniforms.uBackMap;
+    shader.uniforms.uVeilEdge = veilUniforms.uVeilEdge;
+    shader.uniforms.uVeilTime = veilUniforms.uVeilTime;
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uBackMap;
+        uniform float uVeilEdge;
+        uniform float uVeilTime;`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec4 frontSample = texture2D( map, vMapUv );
+          vec4 backSample = texture2D( uBackMap, vMapUv );
+          float silkRipple = sin( vMapUv.x * 7.2 + uVeilTime * 2.1 ) * 0.026
+            + cos( vMapUv.x * 3.6 - uVeilTime * 1.5 ) * 0.015;
+          float waveCoord = vMapUv.y + silkRipple;
+          float veilReveal = 1.0 - smoothstep( uVeilEdge - 0.085, uVeilEdge + 0.045, waveCoord );
+          float crestActive = smoothstep( -0.04, 0.06, uVeilEdge ) * ( 1.0 - smoothstep( 1.02, 1.16, uVeilEdge ) );
+          float duskCrest = exp( -pow( ( waveCoord - uVeilEdge ) / 0.042, 2.0 ) ) * crestActive;
+          float sandstoneWarm = smoothstep( uVeilEdge - 0.02, uVeilEdge + 0.18, waveCoord )
+            * ( 1.0 - smoothstep( uVeilEdge + 0.18, uVeilEdge + 0.42, waveCoord ) )
+            * crestActive;
+          vec4 warmFront = frontSample;
+          warmFront.rgb = mix( warmFront.rgb, warmFront.rgb * vec3( 1.03, 0.91, 0.74 ), sandstoneWarm * 0.55 );
+          vec4 veiledColor = mix( warmFront, backSample, veilReveal );
+          veiledColor.rgb += vec3( 0.92, 0.58, 0.24 ) * duskCrest * 0.34;
+          diffuseColor *= veiledColor;
+        #endif`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#ifdef USE_MAP
+          #ifdef USE_EMISSIVEMAP
+            vec4 emFront = texture2D( map, vMapUv );
+            vec4 emBack = texture2D( uBackMap, vMapUv );
+            float emRipple = sin( vMapUv.x * 7.2 + uVeilTime * 2.1 ) * 0.026
+              + cos( vMapUv.x * 3.6 - uVeilTime * 1.5 ) * 0.015;
+            float emWave = vMapUv.y + emRipple;
+            float emReveal = 1.0 - smoothstep( uVeilEdge - 0.085, uVeilEdge + 0.045, emWave );
+            float emCrest = exp( -pow( ( emWave - uVeilEdge ) / 0.040, 2.0 ) )
+              * smoothstep( -0.04, 0.06, uVeilEdge )
+              * ( 1.0 - smoothstep( 1.02, 1.16, uVeilEdge ) );
+            totalEmissiveRadiance *= mix( emFront.rgb, emBack.rgb, emReveal );
+            totalEmissiveRadiance += vec3( 0.88, 0.48, 0.18 ) * emCrest * 0.20;
+          #endif
+        #endif`
+      );
+  };
+  material.customProgramCacheKey = () => 'dusk-sandstone-veil-v1';
+
+  return {
+    material,
+    setVeilProgress: (t: number, elapsed: number) => {
+      const clampedT = clamp(t, 0, 1);
+      veilUniforms.uVeilEdge.value = -0.14 + 1.32 * clampedT;
+      veilUniforms.uVeilTime.value = elapsed;
+    },
+  };
+}
+
 /**
  * Shared handwritten line renderer used across keepsake letters so
  * La Belle Aurore maintains consistent delicate white-ink nib weight and proportions.
