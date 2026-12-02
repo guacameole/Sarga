@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { createTimeline } from 'animejs';
 import { clamp } from '@/lib/asciiRamp';
 import type { ConstellationSlot } from '@/lib/constellationTour';
+import { computeOpeningScatterSample } from '@/lib/openingBurst';
+import type { ScrollStageState } from '@/lib/scrollTimeline';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 
 export interface PamphletFlyOffSpec {
@@ -30,6 +32,7 @@ export interface PamphletFlightOptions {
   settledRoll?: number;
   flyOff?: Partial<PamphletFlyOffSpec>;
   constellationSlot?: ConstellationSlot;
+  burstIndex?: number;
 }
 
 export interface PamphletFlightRig {
@@ -45,6 +48,7 @@ export interface PamphletFlightRig {
     flipAngle?: number;
     elapsed?: number;
     fadeOpacity?: number;
+    stage?: ScrollStageState;
   }) => void;
   dispose: () => void;
 }
@@ -82,6 +86,7 @@ export function createPamphletFlightRig(
     settledRoll = -0.014,
     flyOff: flyOffOverride,
     constellationSlot,
+    burstIndex,
   } = options;
   const flyOff: PamphletFlyOffSpec = { ...DEFAULT_FLY_OFF, ...flyOffOverride };
 
@@ -180,6 +185,8 @@ export function createPamphletFlightRig(
   const readingQuat = new THREE.Quaternion();
   const constellationEuler = new THREE.Euler();
   const constellationQuat = new THREE.Quaternion();
+  const burstEuler = new THREE.Euler();
+  const burstQuat = new THREE.Quaternion();
   const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
   return {
@@ -195,6 +202,7 @@ export function createPamphletFlightRig(
       flipAngle = 0,
       elapsed = 0,
       fadeOpacity = 1,
+      stage,
     }) => {
       flightTimeline.seek(liftProgress * flightTimeline.duration);
       const orbitActive = Boolean(constellationSlot);
@@ -324,6 +332,25 @@ export function createPamphletFlightRig(
         object.position.copy(readingPos);
         object.quaternion.copy(readingQuat);
         object.scale.setScalar(currentScale);
+
+        if (burstIndex !== undefined && stage) {
+          const scatter = computeOpeningScatterSample(
+            burstIndex,
+            stage,
+            elapsed,
+            camera.aspect
+          );
+          if (scatter.envelope > 0.001) {
+            object.position.x += scatter.offsetX;
+            object.position.y += scatter.offsetY;
+            object.position.z += scatter.offsetZ;
+            burstEuler.set(scatter.rotX, scatter.rotY, scatter.rotZ);
+            burstQuat.setFromEuler(burstEuler);
+            object.quaternion.multiply(burstQuat);
+            object.scale.multiplyScalar(scatter.scaleBoost);
+            finalEmissive += scatter.envelope * 0.16;
+          }
+        }
       }
 
       const targetAlpha = orbitActive ? clamp(fadeOpacity, 0, 1) : 1;

@@ -335,6 +335,7 @@ export function createDuskPamphletActor(
       exitYaw: -0.32,
     },
     constellationSlot: CONSTELLATION_SLOTS.dusk,
+    burstIndex: 6,
   });
 
   let smoothVeil = 0;
@@ -370,6 +371,7 @@ export function createDuskPamphletActor(
         flyOffProgress: stage.seventhCardFlyOffProgress,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {

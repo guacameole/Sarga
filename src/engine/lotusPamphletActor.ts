@@ -334,6 +334,7 @@ export function createLotusPamphletActor(
       exitYaw: -0.32,
     },
     constellationSlot: CONSTELLATION_SLOTS.lotus,
+    burstIndex: 8,
   });
 
   let smoothRip = 0;
@@ -369,6 +370,7 @@ export function createLotusPamphletActor(
         flyOffProgress: stage.ninthCardFlyOffProgress,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {

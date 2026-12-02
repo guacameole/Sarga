@@ -405,6 +405,7 @@ export function createThresholdPamphletActor(
       exitYaw: 0.32,
     },
     constellationSlot: CONSTELLATION_SLOTS.threshold,
+    burstIndex: 4,
   });
 
   let smoothAperture = 0;
@@ -444,6 +445,7 @@ export function createThresholdPamphletActor(
         flipAngle: 0,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {

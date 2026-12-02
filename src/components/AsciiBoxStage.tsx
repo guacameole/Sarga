@@ -45,6 +45,9 @@ import styles from './AsciiBoxStage.module.css';
 type StageBeat =
   | 'closed'
   | 'unwrapping'
+  | 'openingGlow'
+  | 'bursting'
+  | 'gathering'
   | 'opening'
   | 'open'
   | 'cover'
@@ -103,6 +106,12 @@ function resolveHint(beat: StageBeat): string {
       return '[ scroll down to unwrap ]';
     case 'unwrapping':
       return '[ unwrapping... ]';
+    case 'openingGlow':
+      return '[ a warm light gathers... ]';
+    case 'bursting':
+      return '[ oh — hold on! ]';
+    case 'gathering':
+      return '[ gathering them back... ]';
     case 'opening':
       return '[ opening... ]';
     case 'open':
@@ -267,10 +276,14 @@ export default function AsciiBoxStage() {
         nextBeat = 'reading';
       } else if (stage.isReadingCover || stage.pamphletLiftProgress > 0.15) {
         nextBeat = 'cover';
-      } else if (stage.boxOpenProgress >= 0.92) {
+      } else if (stage.boxOpenProgress >= 0.98 && stage.ribbonGatherProgress >= 0.99) {
         nextBeat = 'open';
-      } else if (stage.boxOpenProgress > 0.04) {
-        nextBeat = 'opening';
+      } else if (stage.isRibbonGathering || stage.ribbonGatherProgress > 0.02) {
+        nextBeat = 'gathering';
+      } else if (stage.isOpeningBursting || stage.burstOutProgress > 0.04) {
+        nextBeat = 'bursting';
+      } else if (stage.boxGlowProgress > 0.04 || stage.boxOpenProgress > 0.04) {
+        nextBeat = 'openingGlow';
       } else if (stage.ribbonUnwrapProgress > 0.04) {
         nextBeat = 'unwrapping';
       }

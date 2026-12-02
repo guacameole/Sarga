@@ -8,6 +8,7 @@ import {
   DARSHAN_PALETTE,
 } from '@/lib/darshanPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { computeOpeningScatterSample } from '@/lib/openingBurst';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -782,6 +783,24 @@ export function createDarshanPamphletActor(initialFonts: {
       wobbleQuat.setFromEuler(wobbleEuler);
       targetQuat.copy(camera.quaternion).multiply(faceCamOffset).multiply(wobbleQuat);
       rootGroup.quaternion.slerpQuaternions(trayWorldQuat, targetQuat, orientMix);
+
+      if (smoothJourney <= 0.001) {
+        const scatter = computeOpeningScatterSample(
+          9,
+          stage,
+          elapsed,
+          camera.aspect
+        );
+        if (scatter.envelope > 0.001) {
+          rootGroup.position.x += scatter.offsetX;
+          rootGroup.position.y += scatter.offsetY;
+          rootGroup.position.z += scatter.offsetZ;
+          wobbleEuler.set(scatter.rotX, scatter.rotY, scatter.rotZ);
+          wobbleQuat.setFromEuler(wobbleEuler);
+          rootGroup.quaternion.multiply(wobbleQuat);
+          rootGroup.scale.multiplyScalar(scatter.scaleBoost);
+        }
+      }
     },
     dispose: () => {
       disposed = true;

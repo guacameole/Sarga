@@ -4,6 +4,10 @@ export interface ScrollStageState {
   scrollProgress: number;
   ribbonUnwrapProgress: number;
   boxOpenProgress: number;
+  boxGlowProgress: number;
+  boxShakeProgress: number;
+  burstOutProgress: number;
+  ribbonGatherProgress: number;
   pamphletLiftProgress: number;
   ribbonGuideProgress: number;
   pamphletUnfoldProgress: number;
@@ -44,6 +48,8 @@ export interface ScrollStageState {
   epilogueRibbonProgress: number;
   signatureRevealProgress: number;
   backdropDim: number;
+  isOpeningBursting: boolean;
+  isRibbonGathering: boolean;
   isReadingCover: boolean;
   isReadingLetter: boolean;
   isReadingSecondFront: boolean;
@@ -77,20 +83,30 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-export const DARSHAN_TRACK_START = 0.5625;
-export const DARSHAN_TRACK_END = 0.913;
+export const OPENING_TRACK_END = 0.18;
+export const DARSHAN_TRACK_START = 0.6245;
+export const DARSHAN_TRACK_END = 0.9255;
+const OPENING_VIRTUAL_END = 0.056;
 const DARSHAN_VIRTUAL_START = 0.68;
 const DARSHAN_VIRTUAL_END = 0.895;
 
 /**
- * Maps real scroll track position `s` (across 4050dvh) to internal timeline `p`:
- * - 0.0000 -> 0.5625 (~2278dvh): Unwrap, Lid, Keepsakes #1..#9
- * - 0.5625 -> 0.9130 (~1420dvh): Extended unhurried Darshan flight, ribbon struggle, Chakra & reading
- * - 0.9130 -> 1.0000 (~352dvh): Flying crimson ribbon & signature epilogue
+ * Maps real scroll track position `s` (across 4720dvh) to internal timeline `p`:
+ * - 0.0000 -> 0.1800 (~850dvh): Unwrap, full lid open + rising golden light, box shake & burst, outer ribbon lasso corral
+ * - 0.1800 -> 0.6245 (~2098dvh): Keepsakes #1..#9
+ * - 0.6245 -> 0.9255 (~1420dvh): Extended unhurried Darshan flight, ribbon struggle, Chakra & reading
+ * - 0.9255 -> 1.0000 (~352dvh): Flying crimson ribbon & signature epilogue
  */
 function mapTrackToTimeline(s: number): number {
+  if (s <= OPENING_TRACK_END) {
+    return (s / OPENING_TRACK_END) * OPENING_VIRTUAL_END;
+  }
   if (s <= DARSHAN_TRACK_START) {
-    return (s / DARSHAN_TRACK_START) * DARSHAN_VIRTUAL_START;
+    return (
+      OPENING_VIRTUAL_END +
+      ((s - OPENING_TRACK_END) / (DARSHAN_TRACK_START - OPENING_TRACK_END)) *
+        (DARSHAN_VIRTUAL_START - OPENING_VIRTUAL_END)
+    );
   }
   if (s <= DARSHAN_TRACK_END) {
     return (
@@ -107,17 +123,26 @@ function mapTrackToTimeline(s: number): number {
 }
 
 /**
- * Maps normalized scroll progress [0, 1] across all ten keepsakes and the closing signature epilogue:
- * 1..9. Kraft box unwrap, lid open, keepsakes #1..#9
- * 10. Darshan Finale (track 0.5625 -> 0.9130): extended cosmic flight, moderate camera settle, ribbon struggle, Chakra starburst & 4-panel Promise
- * 11. Creator Signature Epilogue (track 0.9130 -> 1.0000): camera glides toward flying crimson ribbon in deep night sky, ribbon dances across stars and sweeps open cursive "Ahammed Yusuf B"
+ * Maps normalized scroll progress [0, 1] across the dramatic box-burst opening,
+ * all ten keepsakes, and the closing signature epilogue:
+ * 0. Kraft box unwrap -> full lid open as golden light rises -> shake & 10-keepsake burst -> outer crimson lasso corral
+ * 1..9. Keepsakes #1..#9 exiting gracefully into their memory constellation
+ * 10. Darshan Finale (track 0.6245 -> 0.9255): extended cosmic flight, moderate cover, Chakra & reading
+ * 11. Creator Signature Epilogue (track 0.9255 -> 1.0000): flying crimson ribbon reveals "Ahammed Yusuf B"
  */
 export function computeScrollStage(rawProgress: number): ScrollStageState {
   const s = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
   const p = mapTrackToTimeline(s);
 
-  const ribbonUnwrapProgress = smoothstep((p - 0.004) / 0.024);
-  const boxOpenProgress = smoothstep((p - 0.022) / 0.026);
+  const ribbonUnwrapProgress = smoothstep((p - 0.0015) / 0.0095);
+  // Lid opens smoothly all the way (0 -> 1.0) while initial amber seam glow builds, then light surges higher before shake & burst
+  const boxOpenProgress = smoothstep((p - 0.01) / 0.014);
+  const boxGlowProgress = smoothstep((p - 0.012) / 0.022);
+  const shakeUp = smoothstep((p - 0.032) / 0.0035);
+  const shakeDown = 1 - smoothstep((p - 0.0365) / 0.004);
+  const boxShakeProgress = clamp(shakeUp * shakeDown, 0, 1);
+  const burstOutProgress = smoothstep((p - 0.0355) / 0.0065);
+  const ribbonGatherProgress = smoothstep((p - 0.0445) / 0.0095);
 
   const pamphletLiftProgress = clamp((p - 0.056) / 0.015, 0, 1);
   const ribbonGuideProgress = clamp((p - 0.078) / 0.03, 0, 1);
@@ -171,6 +196,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const epilogueRibbonProgress = clamp((p - 0.908) / 0.076, 0, 1);
   const signatureRevealProgress = smoothstep((p - 0.942) / 0.034);
 
+  const dim0 =
+    smoothstep((p - 0.016) / 0.01) * (1 - smoothstep((p - 0.049) / 0.006));
   const dim1 =
     smoothstep((p - 0.063) / 0.009) * (1 - smoothstep((p - 0.12) / 0.009));
   const dim2 =
@@ -193,10 +220,13 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     smoothstep((p - 0.835) / 0.01) * (1 - smoothstep((p - 0.876) / 0.01));
 
   const backdropDim = Math.max(
+    dim0 * 0.34,
     Math.max(dim1, dim2, dim3, dim4, dim5, dim6, dim7, dim8, dim9) * 0.66,
     dim10 * 0.4
   );
 
+  const isOpeningBursting = p >= 0.0355 && p < 0.0445;
+  const isRibbonGathering = p >= 0.0445 && p < 0.054;
   const isReadingCover = p >= 0.071 && p < 0.082;
   const isReadingLetter = p >= 0.1 && p < 0.121;
   const isReadingSecondFront = p >= 0.146 && p < 0.157;
@@ -226,6 +256,10 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     scrollProgress: s,
     ribbonUnwrapProgress,
     boxOpenProgress,
+    boxGlowProgress,
+    boxShakeProgress,
+    burstOutProgress,
+    ribbonGatherProgress,
     pamphletLiftProgress,
     ribbonGuideProgress,
     pamphletUnfoldProgress,
@@ -266,6 +300,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     epilogueRibbonProgress,
     signatureRevealProgress,
     backdropDim,
+    isOpeningBursting,
+    isRibbonGathering,
     isReadingCover,
     isReadingLetter,
     isReadingSecondFront,

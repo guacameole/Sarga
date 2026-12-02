@@ -615,6 +615,7 @@ export function createDeviPamphletActor(
       exitYaw: 0.3,
     },
     constellationSlot: CONSTELLATION_SLOTS.devi,
+    burstIndex: 3,
   });
 
   let smoothUnfold = 0;
@@ -695,6 +696,7 @@ export function createDeviPamphletActor(
         flyOffProgress: stage.fourthFlyOffProgress,
         elapsed,
         fadeOpacity,
+        stage,
       });
     },
     dispose: () => {

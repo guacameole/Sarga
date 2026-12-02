@@ -545,6 +545,7 @@ export function createTrikalaPamphletActor(
     unfoldedDepth: fullDepth,
     readWindowDepth: 1.18,
     constellationSlot: CONSTELLATION_SLOTS.trikala,
+    burstIndex: 0,
   });
 
   let smoothUnfold = 0;
@@ -593,6 +594,7 @@ export function createTrikalaPamphletActor(
         flyOffProgress: stage.pamphletFlyOffProgress,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {

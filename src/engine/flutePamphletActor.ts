@@ -596,6 +596,7 @@ export function createFlutePamphletActor(
       exitYaw: -0.34,
     },
     constellationSlot: CONSTELLATION_SLOTS.flute,
+    burstIndex: 2,
   });
 
   let smoothWipe = 0;
@@ -633,6 +634,7 @@ export function createFlutePamphletActor(
         flyOffProgress: stage.thirdFlyOffProgress,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {

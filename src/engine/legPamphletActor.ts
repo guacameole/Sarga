@@ -335,6 +335,7 @@ export function createLegPamphletActor(
       exitYaw: 0.32,
     },
     constellationSlot: CONSTELLATION_SLOTS.leg,
+    burstIndex: 7,
   });
 
   let smoothPart = 0;
@@ -370,6 +371,7 @@ export function createLegPamphletActor(
         flyOffProgress: stage.eighthCardFlyOffProgress,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {

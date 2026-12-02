@@ -337,6 +337,7 @@ export function createFacePamphletActor(
       exitYaw: -0.32,
     },
     constellationSlot: CONSTELLATION_SLOTS.face,
+    burstIndex: 5,
   });
 
   let smoothBlink = 0;
@@ -373,6 +374,7 @@ export function createFacePamphletActor(
         flyOffProgress: stage.sixthCardFlyOffProgress,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {

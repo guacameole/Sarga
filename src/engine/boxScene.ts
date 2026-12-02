@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createAnkletGestureActor } from './ankletGestureActor';
 import { createBinduApertureActor } from './binduApertureActor';
+import { createBoxOpeningGlowActor } from './boxOpeningGlowActor';
 import { createCelestialBackdropActor } from './celestialBackdropActor';
 import { createChakraRevealActor } from './chakraRevealActor';
 import {
@@ -37,6 +38,7 @@ import { createTwoPointsPamphletActor } from './twoPointsPamphletActor';
 import { clamp, damp, nearestAngleTarget } from '@/lib/asciiRamp';
 import { computeTuckTopKinematics } from '@/lib/boxKinematics';
 import { computeCinematicCameraOffset } from '@/lib/constellationTour';
+import { computeOpeningCameraOffset } from '@/lib/openingBurst';
 import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
@@ -333,6 +335,9 @@ export function mountAsciiBoxScene(
   const motesBundle = createInteriorMotes();
   boxParts.baseGroup.add(motesBundle.group);
 
+  const openingGlow = createBoxOpeningGlowActor();
+  boxParts.baseGroup.add(openingGlow.group, openingGlow.light);
+
   if (typeof document !== 'undefined' && document.fonts) {
     const fonts = readTrikalaFonts();
     const twoPointsFont = readTwoPointsPoemFont();
@@ -477,12 +482,22 @@ export function mountAsciiBoxScene(
     }
 
     const floatY = Math.sin(elapsed * 1.15) * 0.05 * motionScale;
+    const shakeAmp = stage.boxShakeProgress * motionScale;
+    const shakeX =
+      shakeAmp > 0.002 ? Math.sin(elapsed * 46) * 0.048 * shakeAmp : 0;
+    const shakeY =
+      shakeAmp > 0.002 ? Math.cos(elapsed * 54) * 0.032 * shakeAmp : 0;
+    const shakeZ =
+      shakeAmp > 0.002 ? Math.sin(elapsed * 39 + 1.1) * 0.042 * shakeAmp : 0;
+
     boxParts.root.position.y =
-      floatY * (1 - stage.boxOpenProgress * 0.7) - stage.boxOpenProgress * 0.65;
+      floatY * (1 - stage.boxOpenProgress * 0.7) -
+      stage.boxOpenProgress * 0.65 +
+      shakeY;
     boxParts.root.rotation.set(
-      rotX + pointerY * 0.12,
+      rotX + pointerY * 0.12 + shakeX,
       rotY + pointerX * 0.2,
-      rotZ
+      rotZ + shakeZ
     );
 
     boxParts.lidHingePivot.rotation.x = -k.lidHingeAngleRad;
@@ -495,14 +510,20 @@ export function mountAsciiBoxScene(
     const camDist = baseCamDist + k.cameraDistanceOffset * 2.4;
     const lookY = 0.04 + elevRatio * 0.26;
     const camOffset = computeCinematicCameraOffset(stage);
+    const openCam = computeOpeningCameraOffset(stage, elapsed, motionScale);
     boxCamPos.set(
-      camOffset.offsetX * motionScale,
-      lookY + Math.sin(camPitch) * camDist + camOffset.offsetY * motionScale,
-      Math.cos(camPitch) * camDist + camOffset.offsetZ * motionScale
+      camOffset.offsetX * motionScale + openCam.offsetX,
+      lookY +
+        Math.sin(camPitch) * camDist +
+        camOffset.offsetY * motionScale +
+        openCam.offsetY,
+      Math.cos(camPitch) * camDist +
+        camOffset.offsetZ * motionScale +
+        openCam.offsetZ
     );
     boxLookTarget.set(
-      camOffset.lookX * motionScale,
-      lookY + camOffset.lookY * motionScale,
+      camOffset.lookX * motionScale + openCam.lookX,
+      lookY + camOffset.lookY * motionScale + openCam.lookY,
       camOffset.lookZ * motionScale
     );
 
@@ -512,7 +533,8 @@ export function mountAsciiBoxScene(
     const journeyU = stage.tenthCardJourneyProgress;
     const targetFov =
       35 +
-      camOffset.fovDelta * motionScale * (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1);
+      (camOffset.fovDelta * motionScale + openCam.fovDelta) *
+        (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1);
     if (Math.abs(camera.fov - targetFov) > 0.005) {
       camera.fov = targetFov;
       camera.updateProjectionMatrix();
@@ -720,39 +742,73 @@ export function mountAsciiBoxScene(
         sigEndAnchor: signatureEpilogue.sigEndAnchor,
         progress: stage.epilogueRibbonProgress,
       },
+      openingGatherTarget: {
+        boxAnchor: boxParts.papersAnchor,
+        burstOutProgress: stage.burstOutProgress,
+        gatherProgress: stage.ribbonGatherProgress,
+      },
     });
 
+    openingGlow.update({ elapsed, stage, motionScale });
+
+    const glowSurge =
+      stage.boxGlowProgress * (1 - stage.ribbonGatherProgress * 0.8);
+    const moteSpan = 0.56 + glowSurge * 1.45;
     for (const mote of motesBundle.motes) {
-      const cycle = ((elapsed * mote.speed * motionScale + mote.phase) % 1 + 1) % 1;
-      mote.mesh.position.x = mote.baseX + Math.sin(elapsed * 1.2 + mote.phase) * 0.07;
-      mote.mesh.position.y = -0.18 + cycle * 0.56;
-      mote.mesh.position.z = mote.baseZ + Math.cos(elapsed * 1.0 + mote.phase) * 0.06;
+      const cycle = ((elapsed * mote.speed * (1 + glowSurge * 1.4) * motionScale + mote.phase) % 1 + 1) % 1;
+      mote.mesh.position.x =
+        mote.baseX * (1 + glowSurge * 0.85) +
+        Math.sin(elapsed * 1.2 + mote.phase) * 0.07;
+      mote.mesh.position.y = -0.18 + cycle * moteSpan;
+      mote.mesh.position.z =
+        mote.baseZ * (1 + glowSurge * 0.65) +
+        Math.cos(elapsed * 1.0 + mote.phase) * 0.06;
     }
 
     onStageChange?.(stage);
 
+    const burstActive =
+      stage.burstOutProgress > 0.01 && stage.ribbonGatherProgress < 0.99;
+    const g = stage.ribbonGatherProgress;
     const constellationActive = stage.tenthCardJourneyProgress < 0.78;
     trikalaPamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && constellationActive;
+      (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
     twoPointsPamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && constellationActive;
+      (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
     flutePamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && constellationActive;
+      (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
     deviPamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && constellationActive;
+      (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
     thresholdPamphlet.group.visible =
-      stage.fourthLiftProgress > 0.05 && constellationActive;
+      ((stage.burstOutProgress > 0.01 && g < 0.92) ||
+        stage.fourthLiftProgress > 0.05) &&
+      constellationActive;
     facePamphlet.group.visible =
-      stage.fifthCardLiftProgress > 0.05 && constellationActive;
+      ((stage.burstOutProgress > 0.01 && g < 0.9) ||
+        stage.fifthCardLiftProgress > 0.05) &&
+      constellationActive;
     duskPamphlet.group.visible =
-      stage.sixthCardLiftProgress > 0.05 && constellationActive;
+      ((stage.burstOutProgress > 0.01 && g < 0.88) ||
+        stage.sixthCardLiftProgress > 0.05) &&
+      constellationActive;
     legPamphlet.group.visible =
-      stage.seventhCardLiftProgress > 0.05 && constellationActive;
+      ((stage.burstOutProgress > 0.01 && g < 0.86) ||
+        stage.seventhCardLiftProgress > 0.05) &&
+      constellationActive;
     lotusPamphlet.group.visible =
-      stage.eighthCardLiftProgress > 0.05 && constellationActive;
-    darshanPamphlet.group.visible = stage.ninthCardLiftProgress > 0.05;
-    motesBundle.group.visible = stage.boxOpenProgress > 0.04;
-    motesBundle.material.opacity = stage.boxOpenProgress * 0.45;
+      ((stage.burstOutProgress > 0.01 && g < 0.84) ||
+        stage.eighthCardLiftProgress > 0.05) &&
+      constellationActive;
+    darshanPamphlet.group.visible =
+      (stage.burstOutProgress > 0.01 && g < 0.82) ||
+      stage.ninthCardLiftProgress > 0.05;
+    motesBundle.group.visible =
+      stage.boxOpenProgress > 0.04 || stage.boxGlowProgress > 0.04;
+    motesBundle.material.opacity = clamp(
+      stage.boxOpenProgress * 0.45 + glowSurge * 0.45,
+      0,
+      0.88
+    );
     boxParts.setBackdropDim(stage.backdropDim);
     celestialBackdrop.update({
       dt,
@@ -812,6 +868,7 @@ export function mountAsciiBoxScene(
       ribbon.dispose();
       celestialBackdrop.dispose();
       boxParts.dispose();
+      openingGlow.dispose();
       motesBundle.dispose();
       textures.dispose();
       studioEnv.dispose();

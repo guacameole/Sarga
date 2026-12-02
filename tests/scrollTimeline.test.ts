@@ -3,12 +3,20 @@ import {
   computeScrollStage,
   DARSHAN_TRACK_END,
   DARSHAN_TRACK_START,
+  OPENING_TRACK_END,
 } from '@/lib/scrollTimeline';
 
 /** Inverse of mapTrackToTimeline so tests probe real normalized scroll-track positions. */
 function toTrack(virtualP: number): number {
+  if (virtualP <= 0.056) {
+    return (virtualP / 0.056) * OPENING_TRACK_END;
+  }
   if (virtualP <= 0.68) {
-    return (virtualP / 0.68) * DARSHAN_TRACK_START;
+    return (
+      OPENING_TRACK_END +
+      ((virtualP - 0.056) / (0.68 - 0.056)) *
+        (DARSHAN_TRACK_START - OPENING_TRACK_END)
+    );
   }
   if (virtualP <= 0.895) {
     return (
@@ -39,7 +47,8 @@ describe('computeScrollStage', () => {
   });
 
   it('allocates expanded scroll duration to the Darshan finale chapter', () => {
-    expect(DARSHAN_TRACK_END - DARSHAN_TRACK_START).toBeGreaterThan(0.34);
+    expect(DARSHAN_TRACK_END - DARSHAN_TRACK_START).toBeGreaterThan(0.29);
+    expect(OPENING_TRACK_END).toBeGreaterThanOrEqual(0.17);
     expect(computeScrollStage(DARSHAN_TRACK_START).tenthCardJourneyProgress).toBeCloseTo(
       0,
       8
@@ -51,17 +60,35 @@ describe('computeScrollStage', () => {
     );
   });
 
-  it('unwraps and spirals the crimson ribbon before opening the lid', () => {
-    const unwrapping = computeScrollStage(toTrack(0.016));
-    expect(unwrapping.ribbonUnwrapProgress).toBeGreaterThan(0.4);
+  it('unwraps the ribbon, opens the lid completely while light builds, shakes & bursts keepsakes, then gathers them back', () => {
+    const unwrapping = computeScrollStage(toTrack(0.006));
+    expect(unwrapping.ribbonUnwrapProgress).toBeGreaterThan(0.35);
     expect(unwrapping.ribbonUnwrapProgress).toBeLessThan(1);
     expect(unwrapping.boxOpenProgress).toBe(0);
+
+    const openAndGlowing = computeScrollStage(toTrack(0.026));
+    expect(openAndGlowing.ribbonUnwrapProgress).toBe(1);
+    expect(openAndGlowing.boxOpenProgress).toBe(1);
+    expect(openAndGlowing.boxGlowProgress).toBeGreaterThan(0.5);
+    expect(openAndGlowing.burstOutProgress).toBe(0);
+
+    const bursting = computeScrollStage(toTrack(0.043));
+    expect(bursting.boxOpenProgress).toBe(1);
+    expect(bursting.burstOutProgress).toBeGreaterThan(0.95);
+    expect(bursting.ribbonGatherProgress).toBe(0);
+    expect(bursting.isOpeningBursting).toBe(true);
+
+    const gathering = computeScrollStage(toTrack(0.049));
+    expect(gathering.ribbonGatherProgress).toBeGreaterThan(0.4);
+    expect(gathering.ribbonGatherProgress).toBeLessThan(0.6);
+    expect(gathering.isRibbonGathering).toBe(true);
   });
 
-  it('pauses inside the open box showing keepsakes stacked before lift-off', () => {
-    const resting = computeScrollStage(toTrack(0.052));
+  it('pauses inside the open box with all keepsakes gathered before lift-off', () => {
+    const resting = computeScrollStage(toTrack(0.054));
     expect(resting.ribbonUnwrapProgress).toBe(1);
     expect(resting.boxOpenProgress).toBe(1);
+    expect(resting.ribbonGatherProgress).toBe(1);
     expect(resting.pamphletLiftProgress).toBe(0);
     expect(resting.epilogueCameraProgress).toBe(0);
   });

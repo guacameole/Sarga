@@ -56,6 +56,11 @@ export interface RibbonActor {
       sigEndAnchor: THREE.Object3D;
       progress: number;
     };
+    openingGatherTarget?: {
+      boxAnchor: THREE.Object3D;
+      burstOutProgress: number;
+      gatherProgress: number;
+    };
   }) => void;
   dispose: () => void;
 }
@@ -338,6 +343,18 @@ export function createRibbonActor(
     0.5
   );
 
+  // Reusable 10-station lasso corral sweeping wide around the hovering keepsake cloud back down to the box
+  const gatherCtrlPts: THREE.Vector3[] = Array.from(
+    { length: 10 },
+    () => new THREE.Vector3()
+  );
+  const gatherCurve = new THREE.CatmullRomCurve3(
+    gatherCtrlPts,
+    false,
+    'centripetal',
+    0.5
+  );
+
   const epCenterPos = new THREE.Vector3();
   const epSigStartPos = new THREE.Vector3();
   const epSigEndPos = new THREE.Vector3();
@@ -359,6 +376,7 @@ export function createRibbonActor(
   let smoothDevi = 0;
   let smoothSarga = 0;
   let smoothDarshanTry = 0;
+  let smoothGather = 0;
 
   const anchorWorldPos = new THREE.Vector3();
   const anchorWorldQuat = new THREE.Quaternion();
@@ -522,6 +540,7 @@ export function createRibbonActor(
       sargaTarget,
       darshanTryTarget,
       epilogueTarget,
+      openingGatherTarget,
     }) => {
       const targetUnwrap = stage.ribbonUnwrapProgress;
       smoothUnwrap =
@@ -577,41 +596,65 @@ export function createRibbonActor(
             ? 0
             : damp(smoothDarshanTry, targetDarshanTry, 9.0, dt);
 
+      const targetGather = openingGatherTarget
+        ? clamp((openingGatherTarget.burstOutProgress - 0.8) / 0.2, 0, 1) *
+            0.12 +
+          openingGatherTarget.gatherProgress * 0.88
+        : 0;
+      smoothGather =
+        targetGather >= 0.9995 && smoothGather > 0.996
+          ? 1
+          : targetGather <= 0.0005 && smoothGather < 0.002
+            ? 0
+            : damp(smoothGather, targetGather, 16.0, dt);
+
       const boxRibbonActive = smoothUnwrap < 0.995;
+      const gatherActive =
+        !boxRibbonActive &&
+        Boolean(openingGatherTarget) &&
+        smoothGather > 0.002 &&
+        smoothGather < 0.996;
       const unfoldGuideActive =
         !boxRibbonActive &&
+        !gatherActive &&
         Boolean(unfoldTarget) &&
         smoothGuide > 0.002 &&
         smoothGuide < 0.996;
       const turnActive =
         !boxRibbonActive &&
+        !gatherActive &&
         Boolean(turnTarget) &&
         smoothTurn > 0.002 &&
         smoothTurn < 0.996;
       const deviActive =
         !boxRibbonActive &&
+        !gatherActive &&
         Boolean(deviUnrollTarget) &&
         smoothDevi > 0.002 &&
         smoothDevi < 0.996;
       const sargaActive =
         !boxRibbonActive &&
+        !gatherActive &&
         Boolean(sargaTarget) &&
         smoothSarga > 0.002 &&
         smoothSarga < 0.996;
       const darshanTryActive =
         !boxRibbonActive &&
+        !gatherActive &&
         Boolean(darshanTryTarget) &&
         smoothDarshanTry > 0.002 &&
         smoothDarshanTry < 0.996;
       const epilogueP = epilogueTarget ? epilogueTarget.progress : 0;
       const epilogueActive =
         !boxRibbonActive &&
+        !gatherActive &&
         Boolean(epilogueTarget) &&
         epilogueP > 0.002 &&
         epilogueP < 0.996;
 
       group.visible =
         boxRibbonActive ||
+        gatherActive ||
         unfoldGuideActive ||
         turnActive ||
         deviActive ||
@@ -625,6 +668,86 @@ export function createRibbonActor(
       const inBoxRegion = stage.tenthCardJourneyProgress < 0.05;
       bandMesh.receiveShadow = inBoxRegion;
       bandMesh.castShadow = inBoxRegion;
+
+      if (gatherActive && openingGatherTarget) {
+        group.position.set(0, 0, 0);
+        group.quaternion.identity();
+
+        openingGatherTarget.boxAnchor.getWorldPosition(anchorWorldPos);
+        camera.getWorldDirection(camForward);
+        negCamForward.copy(camForward).negate();
+        camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+        camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+
+        const planeDist = Math.max(
+          2.0,
+          anchorWorldPos.distanceTo(camera.position)
+        );
+        const visH =
+          2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+        const visW = visH * camera.aspect;
+        const w = clamp(camera.aspect / 1.15, 0.56, 1.05);
+        const pullDown = smoothstep(openingGatherTarget.gatherProgress);
+
+        // Outer halo perimeter strictly outside the inner burst cloud and kraft walls
+        gatherCtrlPts[0]
+          .copy(anchorWorldPos)
+          .addScaledVector(camRight, -visW * 0.95)
+          .addScaledVector(camUp, 3.25)
+          .addScaledVector(negCamForward, 0.85);
+        gatherCtrlPts[1]
+          .copy(anchorWorldPos)
+          .add(new THREE.Vector3(-2.45 * w, 2.52, 0.45));
+        gatherCtrlPts[2]
+          .copy(anchorWorldPos)
+          .add(new THREE.Vector3(0.0, 3.05 * (1 - 0.12 * pullDown), 0.15));
+        gatherCtrlPts[3]
+          .copy(anchorWorldPos)
+          .add(new THREE.Vector3(2.45 * w, 2.38, 0.48));
+        gatherCtrlPts[4]
+          .copy(anchorWorldPos)
+          .add(new THREE.Vector3(2.22 * w, 1.05, 1.24));
+        gatherCtrlPts[5]
+          .copy(anchorWorldPos)
+          .add(
+            new THREE.Vector3(
+              0.0,
+              0.72 * (1 - 0.35 * pullDown) + 0.18,
+              1.38
+            )
+          );
+        gatherCtrlPts[6]
+          .copy(anchorWorldPos)
+          .add(new THREE.Vector3(-2.22 * w, 1.08, 1.24));
+        gatherCtrlPts[7]
+          .copy(anchorWorldPos)
+          .add(new THREE.Vector3(-2.38 * w, 2.18, 0.32));
+        gatherCtrlPts[8]
+          .copy(anchorWorldPos)
+          .add(new THREE.Vector3(0.35 * w, 2.92, 0.52));
+        gatherCtrlPts[9]
+          .copy(anchorWorldPos)
+          .addScaledVector(camRight, visW * 1.05)
+          .addScaledVector(camUp, 3.2)
+          .addScaledVector(negCamForward, 0.6);
+
+        gatherCurve.arcLengthDivisions = 240;
+        gatherCurve.updateArcLengths();
+
+        const lead = smoothstep(smoothGather);
+        const headPos = clamp(0.12 + lead * 1.14, 0.04, 1);
+        const tailPos = clamp(headPos - 0.32, 0, 0.99);
+
+        extrudeCameraStreamer(
+          gatherCurve,
+          tailPos,
+          headPos,
+          smoothGather * 9.0 + elapsed * 4.0,
+          (u) => 0.075 * (1 - 0.15 * u),
+          false
+        );
+        return;
+      }
 
       if (epilogueActive && epilogueTarget) {
         group.position.set(0, 0, 0);

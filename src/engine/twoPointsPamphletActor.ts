@@ -418,6 +418,7 @@ export function createTwoPointsPamphletActor(
       exitYaw: 0.34,
     },
     constellationSlot: CONSTELLATION_SLOTS.twoPoints,
+    burstIndex: 1,
   });
 
   let smoothTurn = 0;
@@ -462,6 +463,7 @@ export function createTwoPointsPamphletActor(
         flipAngle,
         elapsed,
         fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
+        stage,
       });
     },
     dispose: () => {
