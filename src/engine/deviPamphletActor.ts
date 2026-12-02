@@ -672,6 +672,8 @@ export function createDeviPamphletActor(
     width,
     foldedDepth: pH,
     unfoldedDepth,
+    foldedWidthFitFraction: 0.48,
+    foldedHeightFitFraction: 0.52,
     readWindowDepth: 1.34,
     widthFitFraction: 0.9,
     heightFitFraction: 0.92,

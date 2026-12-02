@@ -23,6 +23,8 @@ export interface PamphletFlightOptions {
   width: number;
   foldedDepth: number;
   unfoldedDepth: number;
+  foldedWidthFitFraction?: number;
+  foldedHeightFitFraction?: number;
   readWindowDepth?: number;
   widthFitFraction?: number;
   heightFitFraction?: number;
@@ -77,6 +79,8 @@ export function createPamphletFlightRig(
     width,
     foldedDepth,
     unfoldedDepth,
+    foldedWidthFitFraction = 0.8,
+    foldedHeightFitFraction = 0.72,
     readWindowDepth = unfoldedDepth,
     widthFitFraction = 0.88,
     heightFitFraction = 0.86,
@@ -221,9 +225,16 @@ export function createPamphletFlightRig(
         2 * flightDistance * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
       const visW = visH * camera.aspect;
 
+      const isPortrait = camera.aspect < 0.85;
+      const effectiveFoldedW = isPortrait
+        ? Math.max(foldedWidthFitFraction, 0.76)
+        : foldedWidthFitFraction;
+      const effectiveFoldedH = isPortrait
+        ? Math.max(foldedHeightFitFraction, 0.56)
+        : foldedHeightFitFraction;
       const foldedScale = Math.min(
-        (visW * 0.8) / width,
-        (visH * 0.72) / foldedDepth
+        (visW * effectiveFoldedW) / width,
+        (visH * effectiveFoldedH) / foldedDepth
       );
       const unfoldedScale = Math.min(
         (visW * widthFitFraction) / width,
