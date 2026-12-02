@@ -382,9 +382,19 @@ export function mountAsciiBoxScene(
   const boxLookTarget = new THREE.Vector3();
   const trayDarshanWorld = new THREE.Vector3();
   const darshanPoint = new THREE.Vector3();
-  const camCtrl1 = new THREE.Vector3();
-  const camCtrl2 = new THREE.Vector3();
-  const sanctuaryCamPos = new THREE.Vector3();
+  const camSplineCtrlPts = [
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+  ];
+  const darshanCamCurve = new THREE.CatmullRomCurve3(
+    camSplineCtrlPts,
+    false,
+    'centripetal',
+    0.5
+  );
   const finalLookTarget = new THREE.Vector3();
 
   const prefersReducedMotion =
@@ -487,34 +497,35 @@ export function mountAsciiBoxScene(
       const sanctuaryDist =
         (camera.aspect < 0.85
           ? clamp(3.3 / camera.aspect, 3.8, 6.2)
-          : 3.6) +
+          : 3.8) +
         stage.tenthFinaleSettleProgress * 1.45;
 
-      camCtrl1.set(-0.35, boxCamPos.y + 1.55, boxCamPos.z - 2.4);
-      camCtrl2.set(
-        DARSHAN_SANCTUARY_CENTER.x - 1.0,
-        DARSHAN_SANCTUARY_CENTER.y + 0.7,
+      // 5-stage cosmic camera chase:
+      // C0 -> C1: zooms OUT wider & upward (+3.3 Z back, +1.5 Y) while Darshan lifts high clear of box
+      // C1 -> C2: sweeping wide chase behind Darshan across starlight sky
+      // C2 -> C3 -> C4: gently zooms IN to frame the sealed Darshan booklet in sanctuary
+      camSplineCtrlPts[0].copy(boxCamPos);
+      camSplineCtrlPts[1].set(
+        -0.45,
+        boxCamPos.y + 1.5,
+        boxCamPos.z + 3.3
+      );
+      camSplineCtrlPts[2].set(0.35, 5.4, 5.6);
+      camSplineCtrlPts[3].set(
+        DARSHAN_SANCTUARY_CENTER.x - 0.15,
+        DARSHAN_SANCTUARY_CENTER.y + 0.25,
         DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist + 2.6
       );
-      sanctuaryCamPos.set(
+      camSplineCtrlPts[4].set(
         DARSHAN_SANCTUARY_CENTER.x + pointerX * 0.14 * motionScale,
         DARSHAN_SANCTUARY_CENTER.y + pointerY * 0.09 * motionScale,
         DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist
       );
 
-      const invJ = 1 - journeyU;
-      const jb0 = invJ * invJ * invJ;
-      const jb1 = 3 * invJ * invJ * journeyU;
-      const jb2 = 3 * invJ * journeyU * journeyU;
-      const jb3 = journeyU * journeyU * journeyU;
-      camera.position
-        .set(0, 0, 0)
-        .addScaledVector(boxCamPos, jb0)
-        .addScaledVector(camCtrl1, jb1)
-        .addScaledVector(camCtrl2, jb2)
-        .addScaledVector(sanctuaryCamPos, jb3);
+      const easedCamU = journeyU * journeyU * (3 - 2 * journeyU);
+      darshanCamCurve.getPoint(easedCamU, camera.position);
 
-      const lookRaw = clamp(journeyU / 0.65, 0, 1);
+      const lookRaw = clamp((journeyU - 0.06) / 0.64, 0, 1);
       const lookBlend = lookRaw * lookRaw * (3 - 2 * lookRaw);
       finalLookTarget.lerpVectors(boxLookTarget, darshanPoint, lookBlend);
       camera.lookAt(finalLookTarget);

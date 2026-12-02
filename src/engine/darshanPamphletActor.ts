@@ -17,9 +17,28 @@ import {
 
 export const DARSHAN_SANCTUARY_CENTER = new THREE.Vector3(2.8, 3.8, -8.2);
 
+function sampleCatmullSegment(
+  p0: number,
+  p1: number,
+  p2: number,
+  p3: number,
+  t: number
+): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
 /**
- * Computes Darshan's deterministic world-space flight position along the cosmic
- * cubic Bezier arc from the kraft tray floor to its deep celestial sanctuary.
+ * Computes Darshan's deterministic world-space flight position along a 5-point
+ * lift-forward-first cosmic spline: rises high clear of the kraft box walls and
+ * open lid before banking across the starry sky toward its sanctuary.
  */
 export function computeDarshanFlightPoint(
   journeyMix: number,
@@ -27,24 +46,42 @@ export function computeDarshanFlightPoint(
   out: THREE.Vector3
 ): THREE.Vector3 {
   const u = clamp(journeyMix, 0, 1);
-  const inv = 1 - u;
-  const b0 = inv * inv * inv;
-  const b1 = 3 * inv * inv * u;
-  const b2 = 3 * inv * u * u;
-  const b3 = u * u * u;
+  // 5-station trajectory: inside tray -> vertical-forward clear of lid -> wide sky arc -> cruise -> sanctuary
+  const ptsX = [
+    trayWorldPos.x,
+    trayWorldPos.x + 0.08,
+    -0.75,
+    1.35,
+    DARSHAN_SANCTUARY_CENTER.x,
+  ];
+  const ptsY = [
+    trayWorldPos.y,
+    trayWorldPos.y + 2.55,
+    3.2,
+    3.65,
+    DARSHAN_SANCTUARY_CENTER.y,
+  ];
+  const ptsZ = [
+    trayWorldPos.z,
+    trayWorldPos.z + 1.25,
+    -0.8,
+    -4.6,
+    DARSHAN_SANCTUARY_CENTER.z,
+  ];
 
-  const cx1 = trayWorldPos.x - 0.65;
-  const cy1 = trayWorldPos.y + 1.85;
-  const cz1 = trayWorldPos.z - 1.6;
+  const scaled = u * 4;
+  const seg = Math.min(3, Math.floor(scaled));
+  const localT = scaled - seg;
 
-  const cx2 = DARSHAN_SANCTUARY_CENTER.x - 1.1;
-  const cy2 = DARSHAN_SANCTUARY_CENTER.y + 0.95;
-  const cz2 = DARSHAN_SANCTUARY_CENTER.z + 2.4;
+  const i0 = Math.max(0, seg - 1);
+  const i1 = seg;
+  const i2 = Math.min(4, seg + 1);
+  const i3 = Math.min(4, seg + 2);
 
   return out.set(
-    trayWorldPos.x * b0 + cx1 * b1 + cx2 * b2 + DARSHAN_SANCTUARY_CENTER.x * b3,
-    trayWorldPos.y * b0 + cy1 * b1 + cy2 * b2 + DARSHAN_SANCTUARY_CENTER.y * b3,
-    trayWorldPos.z * b0 + cz1 * b1 + cz2 * b2 + DARSHAN_SANCTUARY_CENTER.z * b3
+    sampleCatmullSegment(ptsX[i0], ptsX[i1], ptsX[i2], ptsX[i3], localT),
+    sampleCatmullSegment(ptsY[i0], ptsY[i1], ptsY[i2], ptsY[i3], localT),
+    sampleCatmullSegment(ptsZ[i0], ptsZ[i1], ptsZ[i2], ptsZ[i3], localT)
   );
 }
 
@@ -664,14 +701,15 @@ export function createDarshanPamphletActor(initialFonts: {
 
       computeDarshanFlightPoint(smoothJourney, trayWorldPos, flightPos);
 
-      // Fit scale comfortably inside sanctuary viewport & support vertical read panning across 34 lines
-      const distToSanctuaryCam = Math.max(
-        2.0,
-        camera.position.distanceTo(DARSHAN_SANCTUARY_CENTER)
-      );
+      // Fit scale comfortably to the resting sanctuary distance (never inflated by mid-flight cam distance!)
+      const sanctuaryBaseDist =
+        (camera.aspect < 0.85
+          ? clamp(3.3 / camera.aspect, 3.8, 6.2)
+          : 3.8) +
+        smoothSettle * 1.45;
       const visH =
         2 *
-        distToSanctuaryCam *
+        sanctuaryBaseDist *
         Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
       const visW = visH * camera.aspect;
 
@@ -682,8 +720,8 @@ export function createDarshanPamphletActor(initialFonts: {
         (visH * 0.9) / 1.88
       );
       const fullFinaleScale = Math.min(
-        (visW * 0.82) / width,
-        (visH * 0.84) / unfoldedDepth
+        (visW * 0.8) / width,
+        (visH * 0.8) / unfoldedDepth
       );
 
       const readingOrFullScale = THREE.MathUtils.lerp(
@@ -696,10 +734,16 @@ export function createDarshanPamphletActor(initialFonts: {
         readingOrFullScale,
         avgOpen
       );
-      const finalScale = THREE.MathUtils.lerp(
+      const midFlightScale = THREE.MathUtils.lerp(
         1.0,
+        1.16,
+        smoothstep(clamp(smoothJourney / 0.55, 0, 1))
+      );
+      const arriveZoomMix = smoothstep(clamp((smoothJourney - 0.58) / 0.42, 0, 1));
+      const finalScale = THREE.MathUtils.lerp(
+        midFlightScale,
         targetSanctuaryScale,
-        smoothstep(clamp((smoothJourney - 0.18) / 0.82, 0, 1))
+        arriveZoomMix
       );
 
       // Vertical pan across the tall unfolded scroll, then re-center cleanly at final showcase pullback

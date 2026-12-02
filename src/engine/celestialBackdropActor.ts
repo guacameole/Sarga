@@ -379,7 +379,7 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
       const journeyMix = clamp(stage.tenthCardJourneyProgress, 0, 1);
       if (journeyMix > 0.002) {
         camera.getWorldDirection(camForward);
-        backdropTarget.copy(camera.position).addScaledVector(camForward, 3.8);
+        backdropTarget.copy(camera.position).addScaledVector(camForward, 5.2);
         group.position.lerpVectors(originVec, backdropTarget, journeyMix);
         group.quaternion.identity().slerp(camera.quaternion, journeyMix);
       } else {
