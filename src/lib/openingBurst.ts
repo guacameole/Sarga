@@ -38,28 +38,28 @@ function smoothstep(t: number): number {
 }
 
 /**
- * Ten well-separated mid-air hover destinations inside an inner sky amphitheater
- * (kept strictly inside the outer crimson ribbon lasso perimeter so the ribbon never
- * clips through any airborne keepsake).
+ * Ten well-separated mid-air hover destinations inside an inner sky cloud
+ * kept strictly inside the outer crimson ribbon lasso perimeter.
  */
 export const BURST_PAMPHLET_SLOTS: readonly OpeningBurstTarget[] = [
-  { x: -1.42, y: 1.92, z: -0.32, rx: -0.26, ry: 0.34, rz: 0.18, phase: 0.3, stagger: 0.0 },
-  { x: 1.42, y: 1.96, z: -0.28, rx: -0.24, ry: -0.36, rz: -0.16, phase: 1.1, stagger: 0.06 },
-  { x: -0.68, y: 2.34, z: -0.82, rx: -0.38, ry: 0.18, rz: 0.12, phase: 1.9, stagger: 0.12 },
-  { x: 0.72, y: 2.3, z: -0.78, rx: -0.36, ry: -0.2, rz: -0.14, phase: 2.7, stagger: 0.04 },
-  { x: -1.56, y: 1.24, z: 0.18, rx: -0.12, ry: 0.42, rz: 0.22, phase: 3.4, stagger: 0.14 },
-  { x: 1.54, y: 1.22, z: 0.16, rx: -0.12, ry: -0.4, rz: -0.2, phase: 4.1, stagger: 0.1 },
-  { x: -0.22, y: 1.72, z: -1.04, rx: -0.3, ry: 0.1, rz: 0.08, phase: 4.8, stagger: 0.16 },
-  { x: 0.28, y: 1.76, z: -0.98, rx: -0.28, ry: -0.12, rz: -0.08, phase: 5.5, stagger: 0.02 },
-  { x: -0.94, y: 1.16, z: 0.44, rx: 0.08, ry: 0.26, rz: 0.16, phase: 0.8, stagger: 0.11 },
-  { x: 0.96, y: 1.18, z: 0.46, rx: 0.08, ry: -0.28, rz: -0.15, phase: 2.2, stagger: 0.08 },
+  { x: -1.32, y: 1.92, z: -0.34, rx: -0.24, ry: 0.3, rz: 0.16, phase: 0.3, stagger: 0.0 },
+  { x: 1.32, y: 1.96, z: -0.3, rx: -0.22, ry: -0.32, rz: -0.15, phase: 1.1, stagger: 0.06 },
+  { x: -0.62, y: 2.3, z: -0.78, rx: -0.34, ry: 0.16, rz: 0.1, phase: 1.9, stagger: 0.12 },
+  { x: 0.66, y: 2.26, z: -0.74, rx: -0.32, ry: -0.18, rz: -0.12, phase: 2.7, stagger: 0.04 },
+  { x: -1.42, y: 1.28, z: 0.14, rx: -0.12, ry: 0.36, rz: 0.18, phase: 3.4, stagger: 0.14 },
+  { x: 1.4, y: 1.26, z: 0.12, rx: -0.12, ry: -0.36, rz: -0.18, phase: 4.1, stagger: 0.1 },
+  { x: -0.32, y: 1.72, z: -0.98, rx: -0.28, ry: 0.08, rz: 0.06, phase: 4.8, stagger: 0.16 },
+  { x: 0.34, y: 1.76, z: -0.92, rx: -0.26, ry: -0.1, rz: -0.08, phase: 5.5, stagger: 0.02 },
+  { x: -0.84, y: 1.22, z: 0.32, rx: 0.08, ry: 0.22, rz: 0.14, phase: 0.8, stagger: 0.11 },
+  { x: 0.86, y: 1.24, z: 0.34, rx: 0.08, ry: -0.24, rz: -0.14, phase: 2.2, stagger: 0.08 },
 ] as const;
 
 /**
  * Computes deterministic world displacement and rotation for keepsake `index` (0..9)
- * during the Phase 1 box fountain burst and crimson ribbon corral recovery.
- * Keepsakes corral bottom-to-top (#10 lands flat first, #1 Trikala settles on top last)
- * with early rotation leveling so descending cards never pierce each other or box walls.
+ * during the Phase 1 burst and crimson ribbon corral recovery.
+ * Cards flatten completely parallel to the tray ABOVE rim height (`envelope <= 0.24`)
+ * and land vertically straight into stack order bottom-to-top (#9 first -> #0 last)
+ * so there is zero cardboard clipping or Z-fighting when calm.
  */
 export function computeOpeningScatterSample(
   index: number,
@@ -73,7 +73,7 @@ export function computeOpeningScatterSample(
     (stage.burstOutProgress - slot.stagger * 0.14) / 0.86
   );
 
-  // Bottom-up settle order: bottom keepsake (#9 Darshan) lands flat first, top (#0 Trikala) settles last
+  // Bottom-up settle order: #9 Darshan lands flat first, #0 Trikala lands last on top
   const gatherOrder = (9 - clampedIdx) / 9;
   const corralStart = gatherOrder * 0.16;
   const corral = smoothstep(
@@ -94,33 +94,35 @@ export function computeOpeningScatterSample(
     };
   }
 
-  const widthScale = clamp(aspect / 1.15, 0.54, 1.0);
-  const portraitLift = aspect < 0.85 ? (1 - widthScale) * 0.4 : 0;
-  // Level pitch/roll sooner than vertical drop so cards descend flat above the tray opening
-  const rotEnv = Math.pow(envelope, 1.45);
-  const xzEnv = Math.pow(envelope, 1.18);
-  const arcLift = Math.sin(envelope * Math.PI) * 0.28;
-  const idleY = Math.sin(elapsed * 2.0 + slot.phase) * 0.055 * rotEnv;
-  const idleX = Math.cos(elapsed * 1.5 + slot.phase) * 0.035 * rotEnv;
+  const widthScale = clamp(aspect / 1.15, 0.5, 0.94);
+  const portraitLift = aspect < 0.85 ? (1 - widthScale) * 0.38 : 0;
+
+  // Center X/Z and flatten tilt strictly before descending into the tray walls
+  const rotEnv = smoothstep((envelope - 0.24) / 0.76);
+  const xzEnv = smoothstep((envelope - 0.16) / 0.84);
+  const idleEnv = smoothstep((envelope - 0.3) / 0.7);
+  const arcLift = Math.sin(envelope * Math.PI) * 0.24;
+  const idleY = Math.sin(elapsed * 2.0 + slot.phase) * 0.05 * idleEnv;
+  const idleX = Math.cos(elapsed * 1.5 + slot.phase) * 0.03 * idleEnv;
 
   return {
     envelope,
     offsetX: slot.x * widthScale * xzEnv + idleX,
     offsetY: (slot.y + portraitLift) * envelope + arcLift + idleY,
     offsetZ: slot.z * xzEnv,
-    rotX: slot.rx * rotEnv + Math.sin(elapsed * 1.8 + slot.phase) * 0.065 * rotEnv,
-    rotY: slot.ry * rotEnv + Math.cos(elapsed * 1.4 + slot.phase) * 0.065 * rotEnv,
+    rotX: slot.rx * rotEnv + Math.sin(elapsed * 1.8 + slot.phase) * 0.06 * rotEnv,
+    rotY: slot.ry * rotEnv + Math.cos(elapsed * 1.4 + slot.phase) * 0.06 * rotEnv,
     rotZ: slot.rz * rotEnv,
-    scaleBoost: 1 + 0.08 * envelope,
+    scaleBoost: 1 + 0.06 * rotEnv,
   };
 }
 
 /**
  * Computes Phase 1 camera choreography:
- * - Leans closer gently while golden interior light climbs inside the open box
- * - Adds brief multi-frequency shake tremor right before burst
- * - Pulls wider & higher on burst + ribbon corral so every airborne pamphlet + outer lasso fit cleanly
- * - Returns smoothly to exact 0 before Trikala (#1) lifts.
+ * - Leans closer gently while golden light swells inside the fully open box
+ * - Subtle shake tremor right before burst
+ * - Smoothly widens during burst & outer ribbon corral
+ * - Returns cleanly to 0 before Trikala (#1) lifts.
  */
 export function computeOpeningCameraOffset(
   stage: ScrollStageState,
@@ -128,32 +130,32 @@ export function computeOpeningCameraOffset(
   motionScale = 1
 ): OpeningCameraOffset {
   const glowLean =
-    stage.boxGlowProgress * (1 - smoothstep(stage.burstOutProgress / 0.72));
+    stage.boxGlowProgress * (1 - smoothstep(stage.burstOutProgress / 0.68));
   const burstWiden =
     stage.burstOutProgress *
-    (1 - smoothstep((stage.ribbonGatherProgress - 0.35) / 0.65));
+    (1 - smoothstep((stage.ribbonGatherProgress - 0.38) / 0.62));
   const shakeEnv =
-    stage.boxShakeProgress * (1 - smoothstep(stage.burstOutProgress / 0.4));
+    stage.boxShakeProgress * (1 - smoothstep(stage.burstOutProgress / 0.38));
 
   const tremorX =
     shakeEnv > 0.002
-      ? (Math.sin(elapsed * 52) * 0.024 + Math.cos(elapsed * 79) * 0.012) *
+      ? (Math.sin(elapsed * 52) * 0.022 + Math.cos(elapsed * 79) * 0.011) *
         shakeEnv *
         motionScale
       : 0;
   const tremorY =
     shakeEnv > 0.002
-      ? (Math.cos(elapsed * 47) * 0.02 + Math.sin(elapsed * 71) * 0.01) *
+      ? (Math.cos(elapsed * 47) * 0.018 + Math.sin(elapsed * 71) * 0.009) *
         shakeEnv *
         motionScale
       : 0;
 
   return {
     offsetX: tremorX,
-    offsetY: (-0.18 * glowLean + 0.56 * burstWiden) * motionScale + tremorY,
-    offsetZ: (-0.64 * glowLean + 1.92 * burstWiden) * motionScale,
+    offsetY: (-0.16 * glowLean + 0.52 * burstWiden) * motionScale + tremorY,
+    offsetZ: (-0.56 * glowLean + 1.82 * burstWiden) * motionScale,
     lookX: tremorX * 0.65,
-    lookY: (-0.08 * glowLean + 0.58 * burstWiden) * motionScale + tremorY * 0.65,
-    fovDelta: (-1.2 * glowLean + 2.0 * burstWiden) * motionScale,
+    lookY: (-0.06 * glowLean + 0.54 * burstWiden) * motionScale + tremorY * 0.65,
+    fovDelta: (-1.0 * glowLean + 1.8 * burstWiden) * motionScale,
   };
 }

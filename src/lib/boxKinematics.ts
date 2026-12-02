@@ -83,7 +83,7 @@ export function computeTuckTopKinematics(progress: number): TuckTopKinematics {
   const p = normalizeProgress(progress);
 
   // C1-continuous rear lid swing: lifts gently to ~0.38 rad during untuck (0..0.28),
-  // then opens backward to 1.80 rad (~103 deg) without pausing at the phase boundary.
+  // then opens completely backward to 2.42 rad (~139 deg) without pausing at the boundary.
   const lidHingeAngleRad =
     p <= UNTUCK_END
       ? untuckLidAngleAndSlope(p).angle
@@ -91,7 +91,7 @@ export function computeTuckTopKinematics(progress: number): TuckTopKinematics {
           (p - UNTUCK_END) / (1 - UNTUCK_END),
           0.38,
           LID_MID_SLOPE * (1 - UNTUCK_END),
-          1.8,
+          2.42,
           0
         );
 

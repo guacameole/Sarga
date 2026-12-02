@@ -598,8 +598,8 @@ export function createRibbonActor(
 
       const targetGather = openingGatherTarget
         ? clamp((openingGatherTarget.burstOutProgress - 0.8) / 0.2, 0, 1) *
-            0.12 +
-          openingGatherTarget.gatherProgress * 0.88
+        0.12 +
+        openingGatherTarget.gatherProgress * 0.88
         : 0;
       smoothGather =
         targetGather >= 0.9995 && smoothGather > 0.996
@@ -686,10 +686,10 @@ export function createRibbonActor(
         const visH =
           2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
         const visW = visH * camera.aspect;
-        const w = clamp(camera.aspect / 1.15, 0.56, 1.05);
+        const orbitX = Math.max(1.95, visW * 0.44);
         const pullDown = smoothstep(openingGatherTarget.gatherProgress);
 
-        // Outer halo perimeter strictly outside the inner burst cloud and kraft walls
+        // Outer halo perimeter strictly outside every burst card & mobile wing edges
         gatherCtrlPts[0]
           .copy(anchorWorldPos)
           .addScaledVector(camRight, -visW * 0.95)
@@ -697,34 +697,34 @@ export function createRibbonActor(
           .addScaledVector(negCamForward, 0.85);
         gatherCtrlPts[1]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(-2.45 * w, 2.52, 0.45));
+          .add(new THREE.Vector3(-orbitX * 1.12, 2.52, 0.55));
         gatherCtrlPts[2]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(0.0, 3.05 * (1 - 0.12 * pullDown), 0.15));
+          .add(new THREE.Vector3(0.0, 3.05 * (1 - 0.1 * pullDown), 0.25));
         gatherCtrlPts[3]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(2.45 * w, 2.38, 0.48));
+          .add(new THREE.Vector3(orbitX * 1.12, 2.38, 0.58));
         gatherCtrlPts[4]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(2.22 * w, 1.05, 1.24));
+          .add(new THREE.Vector3(orbitX * 1.02, 1.08, 1.32));
         gatherCtrlPts[5]
           .copy(anchorWorldPos)
           .add(
             new THREE.Vector3(
               0.0,
-              0.72 * (1 - 0.35 * pullDown) + 0.18,
-              1.38
+              0.74 * (1 - 0.3 * pullDown) + 0.2,
+              1.48
             )
           );
         gatherCtrlPts[6]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(-2.22 * w, 1.08, 1.24));
+          .add(new THREE.Vector3(-orbitX * 1.02, 1.1, 1.32));
         gatherCtrlPts[7]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(-2.38 * w, 2.18, 0.32));
+          .add(new THREE.Vector3(-orbitX * 1.08, 2.18, 0.45));
         gatherCtrlPts[8]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(0.35 * w, 2.92, 0.52));
+          .add(new THREE.Vector3(0.32 * orbitX, 2.94, 0.65));
         gatherCtrlPts[9]
           .copy(anchorWorldPos)
           .addScaledVector(camRight, visW * 1.05)
@@ -763,36 +763,39 @@ export function createRibbonActor(
         camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
         camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
 
-        const planeDist = Math.max(2.0, epCenterPos.distanceTo(camera.position));
+        const rawDist = Math.max(2.0, epCenterPos.distanceTo(camera.position));
+        const targetEpDist =
+          camera.aspect < 0.85 ? clamp(3.3 / camera.aspect, 3.8, 6.2) : 4.2;
+        const planeDist = Math.min(rawDist, targetEpDist + 1.2);
         const visH =
           2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
         const visW = visH * camera.aspect;
 
-        // Graceful high cosmic arc above the signature -> descends cleanly to left tip -> single sweep revealing "Ahammed Yusuf B" -> exits upper-right
+        // Graceful right-to-left mid-sky arc in full view -> wide rounded left C-turn -> sweeps open "Ahammed Yusuf B" -> exits upper-right
         epilogueCtrlPts[0]
           .copy(epCenterPos)
-          .addScaledVector(camRight, -visW * 1.35)
-          .addScaledVector(camUp, visH * 0.85)
-          .addScaledVector(negCamForward, 0.36);
+          .addScaledVector(camRight, visW * 1.15)
+          .addScaledVector(camUp, visH * 0.38)
+          .addScaledVector(negCamForward, 0.26);
         epilogueCtrlPts[1]
           .copy(epCenterPos)
-          .addScaledVector(camRight, -visW * 0.34)
-          .addScaledVector(camUp, visH * 0.38)
-          .addScaledVector(negCamForward, 0.42);
+          .addScaledVector(camRight, visW * 0.32)
+          .addScaledVector(camUp, visH * 0.28)
+          .addScaledVector(negCamForward, 0.34);
         epilogueCtrlPts[2]
           .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 0.28)
-          .addScaledVector(camUp, visH * 0.3)
-          .addScaledVector(negCamForward, 0.38);
+          .addScaledVector(camRight, -visW * 0.32)
+          .addScaledVector(camUp, visH * 0.24)
+          .addScaledVector(negCamForward, 0.34);
         epilogueCtrlPts[3]
           .copy(epCenterPos)
-          .addScaledVector(camRight, -visW * 0.48)
-          .addScaledVector(camUp, visH * 0.16)
-          .addScaledVector(negCamForward, 0.28);
+          .addScaledVector(camRight, -visW * 0.62)
+          .addScaledVector(camUp, visH * 0.12)
+          .addScaledVector(negCamForward, 0.26);
         epilogueCtrlPts[4]
           .copy(epSigStartPos)
-          .addScaledVector(camRight, -0.34)
-          .addScaledVector(camUp, 0.03)
+          .addScaledVector(camRight, -0.32)
+          .addScaledVector(camUp, 0.01)
           .addScaledVector(negCamForward, 0.18);
         epilogueCtrlPts[5]
           .copy(epSigStartPos)
@@ -806,9 +809,9 @@ export function createRibbonActor(
           .addScaledVector(negCamForward, 0.14);
         epilogueCtrlPts[8]
           .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 1.38)
-          .addScaledVector(camUp, visH * 0.9)
-          .addScaledVector(negCamForward, 0.1);
+          .addScaledVector(camRight, visW * 1.25)
+          .addScaledVector(camUp, visH * 0.68)
+          .addScaledVector(negCamForward, 0.12);
 
         epilogueCurve.arcLengthDivisions = 240;
         epilogueCurve.updateArcLengths();
@@ -827,7 +830,7 @@ export function createRibbonActor(
           tailPos,
           headClamped,
           epilogueP * 8.0 + elapsed * 3.2,
-          (u) => 0.07 * (1 - 0.2 * u),
+          (u) => 0.068 * (0.3 + 0.7 * Math.sin(u * Math.PI)),
           false
         );
         return;

@@ -48,7 +48,7 @@ describe('computeScrollStage', () => {
 
   it('allocates expanded scroll duration to the Darshan finale chapter', () => {
     expect(DARSHAN_TRACK_END - DARSHAN_TRACK_START).toBeGreaterThan(0.29);
-    expect(OPENING_TRACK_END).toBeGreaterThanOrEqual(0.17);
+    expect(OPENING_TRACK_END).toBeGreaterThanOrEqual(0.085);
     expect(computeScrollStage(DARSHAN_TRACK_START).tenthCardJourneyProgress).toBeCloseTo(
       0,
       8
@@ -61,24 +61,24 @@ describe('computeScrollStage', () => {
   });
 
   it('unwraps the ribbon, opens the lid completely while light builds, shakes & bursts keepsakes, then gathers them back', () => {
-    const unwrapping = computeScrollStage(toTrack(0.006));
+    const unwrapping = computeScrollStage(toTrack(0.0055));
     expect(unwrapping.ribbonUnwrapProgress).toBeGreaterThan(0.35);
     expect(unwrapping.ribbonUnwrapProgress).toBeLessThan(1);
     expect(unwrapping.boxOpenProgress).toBe(0);
 
-    const openAndGlowing = computeScrollStage(toTrack(0.026));
+    const openAndGlowing = computeScrollStage(toTrack(0.025));
     expect(openAndGlowing.ribbonUnwrapProgress).toBe(1);
     expect(openAndGlowing.boxOpenProgress).toBe(1);
     expect(openAndGlowing.boxGlowProgress).toBeGreaterThan(0.5);
     expect(openAndGlowing.burstOutProgress).toBe(0);
 
-    const bursting = computeScrollStage(toTrack(0.043));
+    const bursting = computeScrollStage(toTrack(0.039));
     expect(bursting.boxOpenProgress).toBe(1);
     expect(bursting.burstOutProgress).toBeGreaterThan(0.95);
     expect(bursting.ribbonGatherProgress).toBe(0);
     expect(bursting.isOpeningBursting).toBe(true);
 
-    const gathering = computeScrollStage(toTrack(0.049));
+    const gathering = computeScrollStage(toTrack(0.0465));
     expect(gathering.ribbonGatherProgress).toBeGreaterThan(0.4);
     expect(gathering.ribbonGatherProgress).toBeLessThan(0.6);
     expect(gathering.isRibbonGathering).toBe(true);

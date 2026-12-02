@@ -83,19 +83,19 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-export const OPENING_TRACK_END = 0.18;
-export const DARSHAN_TRACK_START = 0.6245;
-export const DARSHAN_TRACK_END = 0.9255;
+export const OPENING_TRACK_END = 0.088;
+export const DARSHAN_TRACK_START = 0.586;
+export const DARSHAN_TRACK_END = 0.917;
 const OPENING_VIRTUAL_END = 0.056;
 const DARSHAN_VIRTUAL_START = 0.68;
 const DARSHAN_VIRTUAL_END = 0.895;
 
 /**
- * Maps real scroll track position `s` (across 4720dvh) to internal timeline `p`:
- * - 0.0000 -> 0.1800 (~850dvh): Unwrap, full lid open + rising golden light, box shake & burst, outer ribbon lasso corral
- * - 0.1800 -> 0.6245 (~2098dvh): Keepsakes #1..#9
- * - 0.6245 -> 0.9255 (~1420dvh): Extended unhurried Darshan flight, ribbon struggle, Chakra & reading
- * - 0.9255 -> 1.0000 (~352dvh): Flying crimson ribbon & signature epilogue
+ * Maps real scroll track position `s` (across 4200dvh — preserving the crisp normal pace) to virtual `p`:
+ * - 0.0000 -> 0.0880 (~370dvh): Unwrap, full lid open + rising golden light, box shake & burst, outer lasso gather
+ * - 0.0880 -> 0.5860 (~2092dvh): Keepsakes #1..#9
+ * - 0.5860 -> 0.9170 (~1390dvh): Darshan flight, moderate cover, Chakra & reading
+ * - 0.9170 -> 1.0000 (~348dvh): Flying crimson ribbon & signature epilogue
  */
 function mapTrackToTimeline(s: number): number {
   if (s <= OPENING_TRACK_END) {
@@ -124,25 +124,21 @@ function mapTrackToTimeline(s: number): number {
 
 /**
  * Maps normalized scroll progress [0, 1] across the dramatic box-burst opening,
- * all ten keepsakes, and the closing signature epilogue:
- * 0. Kraft box unwrap -> full lid open as golden light rises -> shake & 10-keepsake burst -> outer crimson lasso corral
- * 1..9. Keepsakes #1..#9 exiting gracefully into their memory constellation
- * 10. Darshan Finale (track 0.6245 -> 0.9255): extended cosmic flight, moderate cover, Chakra & reading
- * 11. Creator Signature Epilogue (track 0.9255 -> 1.0000): flying crimson ribbon reveals "Ahammed Yusuf B"
+ * all ten keepsakes, and the closing signature epilogue at normal smooth scrolling pace.
  */
 export function computeScrollStage(rawProgress: number): ScrollStageState {
   const s = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
   const p = mapTrackToTimeline(s);
 
-  const ribbonUnwrapProgress = smoothstep((p - 0.0015) / 0.0095);
-  // Lid opens smoothly all the way (0 -> 1.0) while initial amber seam glow builds, then light surges higher before shake & burst
-  const boxOpenProgress = smoothstep((p - 0.01) / 0.014);
-  const boxGlowProgress = smoothstep((p - 0.012) / 0.022);
-  const shakeUp = smoothstep((p - 0.032) / 0.0035);
-  const shakeDown = 1 - smoothstep((p - 0.0365) / 0.004);
+  const ribbonUnwrapProgress = smoothstep((p - 0.001) / 0.009);
+  // Lid opens smoothly to full (0 -> 1.0) while warm cavity light rises, then box shakes & bursts before outer lasso gather
+  const boxOpenProgress = smoothstep((p - 0.008) / 0.015);
+  const boxGlowProgress = smoothstep((p - 0.011) / 0.018);
+  const shakeUp = smoothstep((p - 0.027) / 0.0035);
+  const shakeDown = 1 - smoothstep((p - 0.0315) / 0.004);
   const boxShakeProgress = clamp(shakeUp * shakeDown, 0, 1);
-  const burstOutProgress = smoothstep((p - 0.0355) / 0.0065);
-  const ribbonGatherProgress = smoothstep((p - 0.0445) / 0.0095);
+  const burstOutProgress = smoothstep((p - 0.031) / 0.007);
+  const ribbonGatherProgress = smoothstep((p - 0.041) / 0.011);
 
   const pamphletLiftProgress = clamp((p - 0.056) / 0.015, 0, 1);
   const ribbonGuideProgress = clamp((p - 0.078) / 0.03, 0, 1);
@@ -225,8 +221,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     dim10 * 0.4
   );
 
-  const isOpeningBursting = p >= 0.0355 && p < 0.0445;
-  const isRibbonGathering = p >= 0.0445 && p < 0.054;
+  const isOpeningBursting = p >= 0.031 && p < 0.041;
+  const isRibbonGathering = p >= 0.041 && p < 0.052;
   const isReadingCover = p >= 0.071 && p < 0.082;
   const isReadingLetter = p >= 0.1 && p < 0.121;
   const isReadingSecondFront = p >= 0.146 && p < 0.157;

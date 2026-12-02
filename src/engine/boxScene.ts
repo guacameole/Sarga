@@ -336,7 +336,11 @@ export function mountAsciiBoxScene(
   boxParts.baseGroup.add(motesBundle.group);
 
   const openingGlow = createBoxOpeningGlowActor();
-  boxParts.baseGroup.add(openingGlow.group, openingGlow.light);
+  boxParts.baseGroup.add(
+    openingGlow.group,
+    openingGlow.light,
+    openingGlow.light.target
+  );
 
   if (typeof document !== 'undefined' && document.fonts) {
     const fonts = readTrikalaFonts();

@@ -30,9 +30,9 @@ describe('openingBurst', () => {
   });
 
   it('keeps zero displacement before burst and restores exact tray zero after ribbon gather', () => {
-    const preBurst = computeScrollStage(toTrackOpening(0.028));
-    const airborne = computeScrollStage(toTrackOpening(0.043));
-    const settled = computeScrollStage(toTrackOpening(0.055));
+    const preBurst = computeScrollStage(toTrackOpening(0.025));
+    const airborne = computeScrollStage(toTrackOpening(0.04));
+    const settled = computeScrollStage(toTrackOpening(0.054));
 
     for (let i = 0; i < 10; i++) {
       expect(computeOpeningScatterSample(i, preBurst, 1.0).envelope).toBe(0);
@@ -49,21 +49,21 @@ describe('openingBurst', () => {
 
   it('leans camera in during golden crack glow, widens on burst, and settles back to 0', () => {
     const glow = computeOpeningCameraOffset(
-      computeScrollStage(toTrackOpening(0.028)),
+      computeScrollStage(toTrackOpening(0.025)),
       1.0
     );
     expect(glow.offsetZ).toBeLessThan(-0.3);
     expect(glow.fovDelta).toBeLessThan(-0.5);
 
     const burst = computeOpeningCameraOffset(
-      computeScrollStage(toTrackOpening(0.043)),
+      computeScrollStage(toTrackOpening(0.04)),
       1.0
     );
     expect(burst.offsetZ).toBeGreaterThan(1.2);
     expect(burst.offsetY).toBeGreaterThan(0.3);
 
     const settled = computeOpeningCameraOffset(
-      computeScrollStage(toTrackOpening(0.055)),
+      computeScrollStage(toTrackOpening(0.054)),
       1.0
     );
     expect(settled.offsetX).toBe(0);
