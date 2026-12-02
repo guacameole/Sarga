@@ -388,7 +388,7 @@ export function createDeviPamphletActor(
 
   const { width, panelDepth: pH, unfoldedDepth, thickness: T } = DEVI_DIMENSIONS;
 
-  // Panel 0 (Top inward flap): inner (+Y) = top quarter v ∈ [0.75, 1], outer (-Y) = Devi cover
+  // Panel 0 (Top inward gate flap): inner (+Y) = top quarter v ∈ [0.75, 1], outer (-Y) = plain black
   const panel0Geo = buildCardSlabGeometry({
     width,
     thickness: T,
@@ -402,14 +402,10 @@ export function createDeviPamphletActor(
       clamp(px / width + 0.5, 0, 1),
       clamp(0.75 + 0.25 * (-pz / pH), 0.75, 1),
     ],
-    // Outer face flips via rotateX(+PI): z=0 stays top (v=1), z=-pH swings bottom (v=0)
-    bottomUv: (px, pz) => [
-      clamp(px / width + 0.5, 0, 1),
-      clamp(1 + pz / pH, 0, 1),
-    ],
+    bottomUv: () => [0.5, 0.5],
   });
 
-  // Panel 1 (Stationary anchor base): inner (+Y) = v ∈ [0.50, 0.75]
+  // Panel 1 (Stationary inner anchor base): inner (+Y) = v ∈ [0.50, 0.75]
   const panel1Geo = buildCardSlabGeometry({
     width,
     thickness: T,
@@ -426,7 +422,7 @@ export function createDeviPamphletActor(
     bottomUv: () => [0.5, 0.5],
   });
 
-  // Panel 2 (Lower-mid inward flap): inner (+Y) = v ∈ [0.25, 0.50]
+  // Panel 2 (Lower-mid outer cover panel): inner (+Y) = v ∈ [0.25, 0.50], outer (-Y) = Devi kraft badge
   const panel2Geo = buildCardSlabGeometry({
     width,
     thickness: T,
@@ -440,7 +436,11 @@ export function createDeviPamphletActor(
       clamp(px / width + 0.5, 0, 1),
       clamp(0.5 - 0.25 * (pz / pH), 0.25, 0.5),
     ],
-    bottomUv: () => [0.5, 0.5],
+    // Outer cover flips via lowerMidHinge.rotation.x = -PI -> pz=pH is screen-top (v=1), pz=0 is screen-bottom (v=0)
+    bottomUv: (px, pz) => [
+      clamp(px / width + 0.5, 0, 1),
+      clamp(pz / pH, 0, 1),
+    ],
   });
 
   // Panel 3 (Bottom tip inward flap + Sarga): inner (+Y) = v ∈ [0, 0.25]
@@ -467,12 +467,12 @@ export function createDeviPamphletActor(
   ]);
   const panel0Mesh = new THREE.Mesh(panel0Geo, [
     letterMat,
-    coverMat,
+    backDarkMat,
     backDarkMat,
   ]);
   const panel2Mesh = new THREE.Mesh(panel2Geo, [
     letterMat,
-    backDarkMat,
+    coverMat,
     backDarkMat,
   ]);
   const panel3Mesh = new THREE.Mesh(panel3Geo, [
@@ -487,27 +487,27 @@ export function createDeviPamphletActor(
     m.renderOrder = 6 + idx;
   });
 
-  // Top flap hinge (z = -pH/2): folds +PI down INWARD over the inner packet
+  // Panel 0 inward gate hinge (z = -pH/2): folds +PI down onto Panel 1 (black back faces upward)
   const topFlapHinge = new THREE.Group();
-  topFlapHinge.position.set(0, T * 3.7, -pH * 0.5);
+  topFlapHinge.position.set(0, T * 1.15, -pH * 0.5);
   topFlapHinge.rotation.x = Math.PI;
   topFlapHinge.add(panel0Mesh);
 
-  // Outer clasp target on the top Devi cover right edge for Stage 1 ribbon pull
-  const topCoverAnchor = new THREE.Object3D();
-  topCoverAnchor.position.set(width * 0.5, -T * 0.5, -pH * 0.8);
-  topFlapHinge.add(topCoverAnchor);
-
-  // Lower-mid hinge (z = +pH/2): folds -PI UP inward over Panel 1
+  // Center bi-fold hinge (z = +pH/2): folds (Panel 2 + folded Panel 3) -PI up over Panel 1+0
   const lowerMidHinge = new THREE.Group();
-  lowerMidHinge.position.set(0, T * 1.35, pH * 0.5);
+  lowerMidHinge.position.set(0, T * 4.5, pH * 0.5);
   lowerMidHinge.rotation.x = -Math.PI;
   lowerMidHinge.add(panel2Mesh);
 
-  // Bottom tip hinge (child at far edge z = +pH of lowerMidHinge): folds +PI INWARD between Panel 2 & Top flap
+  // Outer clasp target on the torn kraft Devi cover panel (Panel 2) for Stage 1 ribbon pull
+  const topCoverAnchor = new THREE.Object3D();
+  topCoverAnchor.position.set(width * 0.5, -T * 0.5, pH * 0.5);
+  lowerMidHinge.add(topCoverAnchor);
+
+  // Bottom inward gate hinge (child at far edge z = +pH of Panel 2): folds -PI inward onto Panel 2
   const bottomTipHinge = new THREE.Group();
-  bottomTipHinge.position.set(0, -T * 1.2, pH);
-  bottomTipHinge.rotation.x = Math.PI;
+  bottomTipHinge.position.set(0, T * 1.15, pH);
+  bottomTipHinge.rotation.x = -Math.PI;
   bottomTipHinge.add(panel3Mesh);
   lowerMidHinge.add(bottomTipHinge);
 
@@ -649,29 +649,28 @@ export function createDeviPamphletActor(
             ? 0
             : damp(smoothSarga, sargaTarget, 7.5, dt);
 
-      // Sequential inward waterfall opening: top Devi flap first -> mid scroll -> bottom tip
-      const openTop = smoothstep(smoothUnfold / 0.46);
-      const openMid = smoothstep((smoothUnfold - 0.32) / 0.48);
-      const openBot = smoothstep((smoothUnfold - 0.44) / 0.54);
-
-      topFlapHinge.rotation.x = Math.PI * (1 - openTop);
-      topFlapHinge.position.y = T * 3.7 * (1 - openTop);
+      // Stage 1: center bi-fold opens Panel 2 downward revealing Photo 2's inward kissing doors (Panel 0 & Panel 3)
+      // Stage 2: top gate (Panel 0) & bottom gate (Panel 3) swing open symmetrically into the 4-panel sheet
+      const openMid = smoothstep(smoothUnfold / 0.44);
+      const openGates = smoothstep((smoothUnfold - 0.36) / 0.62);
 
       lowerMidHinge.rotation.x = -Math.PI * (1 - openMid);
-      lowerMidHinge.position.y = T * 1.35 * (1 - openMid);
+      lowerMidHinge.position.y = T * 4.5 * (1 - openMid);
 
-      bottomTipHinge.rotation.x = Math.PI * (1 - openBot);
-      bottomTipHinge.position.y = -T * 1.2 * (1 - openBot);
+      topFlapHinge.rotation.x = Math.PI * (1 - openGates);
+      topFlapHinge.position.y = T * 1.15 * (1 - openGates);
+
+      bottomTipHinge.rotation.x = -Math.PI * (1 - openGates);
+      bottomTipHinge.position.y = T * 1.15 * (1 - openGates);
 
       const wipeMix = clamp((smoothSarga - 0.24) / 0.48, 0, 1);
       sargaRevealUniform.value = wipeMix * 1.18;
-      sargaMesh.visible = openBot > 0.85 && sargaRevealUniform.value > 0.004;
+      sargaMesh.visible = openGates > 0.85 && sargaRevealUniform.value > 0.004;
 
-      // Center visual stack height dynamically across closing -> 4-panel vertical span
-      const centerShiftMix = openTop * 0.25 + openMid * 0.5 + openBot * 0.25;
-      foldOffsetGroup.position.z = -0.5 * pH * centerShiftMix;
+      // Keep closed packet, intermediate Photo-2 gatefold [-0.5pH..+1.5pH], and full 4-panel sheet centered
+      foldOffsetGroup.position.z = -0.5 * pH * openMid;
 
-      const avgOpen = (openTop + openMid + openBot) / 3;
+      const avgOpen = openMid * 0.45 + openGates * 0.55;
       flightRig.updateTransform({
         object: rootGroup,
         materials: [coverMat, letterMat, backDarkMat],
