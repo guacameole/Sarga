@@ -50,6 +50,12 @@ export interface RibbonActor {
       lipAnchor: THREE.Object3D;
       progress: number;
     };
+    epilogueTarget?: {
+      centerObj: THREE.Object3D;
+      sigStartAnchor: THREE.Object3D;
+      sigEndAnchor: THREE.Object3D;
+      progress: number;
+    };
   }) => void;
   dispose: () => void;
 }
@@ -308,7 +314,6 @@ export function createRibbonActor(
     0.5
   );
 
-  // Reusable 6-station struggle curve: latches onto Darshan's top seal, pulls taut twice, and retreats defeated
   const darshanCtrlPts: THREE.Vector3[] = Array.from(
     { length: 6 },
     () => new THREE.Vector3()
@@ -319,6 +324,23 @@ export function createRibbonActor(
     'centripetal',
     0.5
   );
+
+  // Reusable 9-station cosmic ribbon flight curve: dances across deep sky then sweeps across "Ahammed Yusuf B"
+  const epilogueCtrlPts: THREE.Vector3[] = Array.from(
+    { length: 9 },
+    () => new THREE.Vector3()
+  );
+  const epilogueCurve = new THREE.CatmullRomCurve3(
+    epilogueCtrlPts,
+    false,
+    'centripetal',
+    0.5
+  );
+
+  const epCenterPos = new THREE.Vector3();
+  const epSigStartPos = new THREE.Vector3();
+  const epSigEndPos = new THREE.Vector3();
+  const epSigMidPos = new THREE.Vector3();
 
   const worldSpine: THREE.Vector3[] = Array.from(
     { length: SPINE_SEGMENTS + 1 },
@@ -498,6 +520,7 @@ export function createRibbonActor(
       deviUnrollTarget,
       sargaTarget,
       darshanTryTarget,
+      epilogueTarget,
     }) => {
       const targetUnwrap = stage.ribbonUnwrapProgress;
       smoothUnwrap =
@@ -579,6 +602,12 @@ export function createRibbonActor(
         Boolean(darshanTryTarget) &&
         smoothDarshanTry > 0.002 &&
         smoothDarshanTry < 0.996;
+      const epilogueP = epilogueTarget ? epilogueTarget.progress : 0;
+      const epilogueActive =
+        !boxRibbonActive &&
+        Boolean(epilogueTarget) &&
+        epilogueP > 0.002 &&
+        epilogueP < 0.996;
 
       group.visible =
         boxRibbonActive ||
@@ -586,8 +615,93 @@ export function createRibbonActor(
         turnActive ||
         deviActive ||
         sargaActive ||
-        darshanTryActive;
+        darshanTryActive ||
+        epilogueActive;
       if (!group.visible) {
+        return;
+      }
+
+      if (epilogueActive && epilogueTarget) {
+        group.position.set(0, 0, 0);
+        group.quaternion.identity();
+
+        epilogueTarget.centerObj.getWorldPosition(epCenterPos);
+        epilogueTarget.sigStartAnchor.getWorldPosition(epSigStartPos);
+        epilogueTarget.sigEndAnchor.getWorldPosition(epSigEndPos);
+        epSigMidPos.lerpVectors(epSigStartPos, epSigEndPos, 0.5);
+
+        camera.getWorldDirection(camForward);
+        negCamForward.copy(camForward).negate();
+        camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+        camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+
+        const planeDist = Math.max(2.0, epCenterPos.distanceTo(camera.position));
+        const visH =
+          2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+        const visW = visH * camera.aspect;
+
+        // 0..4: Extended cosmic sky loop above/around starlight; 5..7: unveils "Ahammed Yusuf B"; 8: flies off
+        epilogueCtrlPts[0]
+          .copy(epCenterPos)
+          .addScaledVector(camRight, visW * 0.95)
+          .addScaledVector(camUp, visH * 0.68)
+          .addScaledVector(negCamForward, 0.2);
+        epilogueCtrlPts[1]
+          .copy(epCenterPos)
+          .addScaledVector(camRight, -visW * 0.28)
+          .addScaledVector(camUp, visH * 0.34)
+          .addScaledVector(negCamForward, 0.28);
+        epilogueCtrlPts[2]
+          .copy(epCenterPos)
+          .addScaledVector(camRight, visW * 0.34)
+          .addScaledVector(camUp, -visH * 0.14)
+          .addScaledVector(negCamForward, 0.32);
+        epilogueCtrlPts[3]
+          .copy(epCenterPos)
+          .addScaledVector(camRight, -visW * 0.44)
+          .addScaledVector(camUp, visH * 0.22)
+          .addScaledVector(negCamForward, 0.24);
+        epilogueCtrlPts[4]
+          .copy(epSigStartPos)
+          .addScaledVector(camRight, -0.34)
+          .addScaledVector(camUp, 0.14)
+          .addScaledVector(negCamForward, 0.16);
+        epilogueCtrlPts[5]
+          .copy(epSigStartPos)
+          .addScaledVector(negCamForward, 0.12);
+        epilogueCtrlPts[6]
+          .copy(epSigMidPos)
+          .addScaledVector(camUp, 0.04)
+          .addScaledVector(negCamForward, 0.13);
+        epilogueCtrlPts[7]
+          .copy(epSigEndPos)
+          .addScaledVector(negCamForward, 0.12);
+        epilogueCtrlPts[8]
+          .copy(epCenterPos)
+          .addScaledVector(camRight, visW * 0.95)
+          .addScaledVector(camUp, visH * 0.7)
+          .addScaledVector(negCamForward, 0.08);
+
+        epilogueCurve.arcLengthDivisions = 240;
+        epilogueCurve.updateArcLengths();
+
+        const flyLead = smoothstep(clamp(epilogueP / 0.44, 0, 1));
+        const sweepSig = smoothstep(clamp((epilogueP - 0.42) / 0.44, 0, 1));
+        const exitSky = smoothstep(clamp((epilogueP - 0.84) / 0.16, 0, 1));
+
+        const headPos =
+          0.12 + 0.44 * flyLead + 0.3 * sweepSig + 0.48 * exitSky;
+        const tailPos = clamp(headPos - 0.28, 0, 1);
+        const headClamped = clamp(headPos, 0.02, 1);
+
+        extrudeCameraStreamer(
+          epilogueCurve,
+          tailPos,
+          headClamped,
+          epilogueP * 10.0 + elapsed * 3.8,
+          (u) => 0.072 * (1 - 0.22 * u),
+          true
+        );
         return;
       }
 

@@ -23,6 +23,10 @@ import { createLotusRipActor } from './lotusRipActor';
 import { createMailerBoxModel } from './mailerBoxGeometry';
 import { createPeacockFeatherActor } from './peacockFeatherActor';
 import { createRibbonActor } from './ribbonActor';
+import {
+  createSignatureEpilogueActor,
+  EPILOGUE_CENTER,
+} from './signatureEpilogueActor';
 import { createThresholdPamphletActor } from './thresholdPamphletActor';
 import {
   createTrikalaPamphletActor,
@@ -314,6 +318,9 @@ export function mountAsciiBoxScene(
   scene3d.add(chakraReveal.group);
   scene3d.add(chakraReveal.light);
 
+  const signatureEpilogue = createSignatureEpilogueActor(readTrikalaFonts().latin);
+  scene3d.add(signatureEpilogue.group);
+
   const ribbon = createRibbonActor();
   boxParts.root.add(ribbon.boxAttachAnchor);
   scene3d.add(ribbon.group);
@@ -342,6 +349,7 @@ export function mountAsciiBoxScene(
       document.fonts.load(`176px ${fonts.latin}`, 'Darshan'),
       document.fonts.load(`44px ${fonts.deva}`, 'दर्शन'),
       document.fonts.load(`56px ${twoPointsFont}`, 'My love,'),
+      document.fonts.load(`148px ${fonts.latin}`, 'Ahammed Yusuf B'),
       document.fonts.ready,
     ]).then(() => {
       if (!disposed) {
@@ -356,6 +364,7 @@ export function mountAsciiBoxScene(
         legPamphlet.setPoemFont(poemFont);
         lotusPamphlet.setPoemFont(poemFont);
         darshanPamphlet.setFonts(latestFonts);
+        signatureEpilogue.setSignatureFont(latestFonts.latin);
         deviPamphlet.setLetterFont(poemFont);
       }
     });
@@ -396,6 +405,9 @@ export function mountAsciiBoxScene(
     'centripetal',
     0.5
   );
+  const epMidCamPos = new THREE.Vector3();
+  const epEndCamPos = new THREE.Vector3();
+  const epStartCamPos = new THREE.Vector3();
   const finalLookTarget = new THREE.Vector3();
 
   const prefersReducedMotion =
@@ -529,6 +541,28 @@ export function mountAsciiBoxScene(
       const lookRaw = clamp((journeyU - 0.06) / 0.64, 0, 1);
       const lookBlend = lookRaw * lookRaw * (3 - 2 * lookRaw);
       finalLookTarget.lerpVectors(boxLookTarget, darshanPoint, lookBlend);
+
+      const epCamU = stage.epilogueCameraProgress;
+      if (epCamU > 0.001) {
+        const epDist =
+          camera.aspect < 0.85 ? clamp(3.3 / camera.aspect, 3.8, 6.2) : 4.2;
+        epStartCamPos.copy(camera.position);
+        epMidCamPos.set(-0.2, 4.9, -7.2);
+        epEndCamPos.set(
+          EPILOGUE_CENTER.x + pointerX * 0.14 * motionScale,
+          EPILOGUE_CENTER.y + pointerY * 0.09 * motionScale,
+          EPILOGUE_CENTER.z + epDist
+        );
+
+        const invE = 1 - epCamU;
+        camera.position
+          .set(0, 0, 0)
+          .addScaledVector(epStartCamPos, invE * invE)
+          .addScaledVector(epMidCamPos, 2 * invE * epCamU)
+          .addScaledVector(epEndCamPos, epCamU * epCamU);
+
+        finalLookTarget.lerpVectors(darshanPoint, EPILOGUE_CENTER, epCamU);
+      }
       camera.lookAt(finalLookTarget);
     } else {
       camera.position.copy(boxCamPos);
@@ -645,6 +679,13 @@ export function mountAsciiBoxScene(
       settleProgress: stage.tenthFinaleSettleProgress,
       targetAnchor: darshanPamphlet.sanctuaryAnchor,
     });
+    signatureEpilogue.update({
+      elapsed,
+      camera,
+      revealProgress: stage.signatureRevealProgress,
+      epilogueCameraProgress: stage.epilogueCameraProgress,
+    });
+    signatureEpilogue.group.updateMatrixWorld(true);
     ribbon.update({
       dt,
       elapsed,
@@ -664,6 +705,12 @@ export function mountAsciiBoxScene(
         cardGroup: darshanPamphlet.group,
         lipAnchor: darshanPamphlet.struggleLipAnchor,
         progress: stage.tenthRibbonTryProgress,
+      },
+      epilogueTarget: {
+        centerObj: signatureEpilogue.group,
+        sigStartAnchor: signatureEpilogue.sigStartAnchor,
+        sigEndAnchor: signatureEpilogue.sigEndAnchor,
+        progress: stage.epilogueRibbonProgress,
       },
     });
 
@@ -755,6 +802,7 @@ export function mountAsciiBoxScene(
       ankletGesture.dispose();
       lotusRip.dispose();
       chakraReveal.dispose();
+      signatureEpilogue.dispose();
       ribbon.dispose();
       celestialBackdrop.dispose();
       boxParts.dispose();

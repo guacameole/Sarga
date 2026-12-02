@@ -40,6 +40,9 @@ export interface ScrollStageState {
   tenthChakraProgress: number;
   tenthReadPanProgress: number;
   tenthFinaleSettleProgress: number;
+  epilogueCameraProgress: number;
+  epilogueRibbonProgress: number;
+  signatureRevealProgress: number;
   backdropDim: number;
   isReadingCover: boolean;
   isReadingLetter: boolean;
@@ -63,6 +66,8 @@ export interface ScrollStageState {
   isTenthRibbonTrying: boolean;
   isTenthChakraOpening: boolean;
   isReadingTenthLetter: boolean;
+  isEpilogueFlying: boolean;
+  isReadingSignature: boolean;
   isReading: boolean;
   isFlownOff: boolean;
 }
@@ -73,122 +78,119 @@ function smoothstep(t: number): number {
 }
 
 /**
- * Maps normalized scroll progress [0, 1] across all ten keepsakes:
- * 1. Crimson ribbon unwraps, spirals around box, exits (0.004 -> 0.032)
- * 2. Kraft box lid untucks and opens backward (0.026 -> 0.056)
- * 3. 1st (Trikala): lifts, unfolds with crimson ribbon, pans, flies off (0.064 -> 0.148)
- * 4. 2nd (Two Points): lifts, turns 180 deg via Golden Sutra Thread, flies off (0.148 -> 0.220)
- * 5. 3rd (Flute): lifts, wipes front->back via peacock feather, flies off (0.220 -> 0.292)
- * 6. 4th (Devi): lifts, unfolds inward bi-fold + gate doors, reveals Sarga via Diya flame, flies off (0.292 -> 0.382)
- * 7. 5th (Threshold / Bindi): lifts, opens Kumkum Bindu Lotus iris aperture, flies off (0.382 -> 0.454)
- * 8. 6th (Face / Eye): lifts, slow almond eye blink into 9-line poem, flies off (0.454 -> 0.526)
- * 9. 7th (Temple Dusk): lifts, dusk amber silk veil light-wash into 8-line poem, flies off (0.526 -> 0.598)
- * 10. 8th (Leg): lifts, ghungroo anklet + parting make-room veil into 9-line poem, flies off (0.598 -> 0.670)
- * 11. 9th (Lotus): lifts, rips down the lotus stem peeling cotton edges into 7-line poem, flies off (0.670 -> 0.750)
- * 12. 10th Finale (Darshan): lifts clear above open box, camera zooms out and soars with it through deep starlight,
- *     zooms smoothly in to sanctuary, ribbon tries twice & fails, golden Chakra starburst bursts open the 4-panel Promise (0.750 -> 1.000)
+ * Maps normalized scroll progress [0, 1] across all ten keepsakes and the closing signature epilogue:
+ * 1..9. Kraft box unwrap, lid open, keepsakes #1..#9
+ * 10. Darshan Finale (0.680 -> 0.894): lifts clear above box, camera zooms out & follows, ribbon tries twice & fails, Chakra starburst unlocks the 4-panel Promise
+ * 11. Creator Signature Epilogue (0.895 -> 1.000): camera glides toward flying crimson ribbon in deep night sky, ribbon dances across stars and sweeps open cursive "Ahammed Yusuf B"
  */
 export function computeScrollStage(rawProgress: number): ScrollStageState {
   const p = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
 
-  const ribbonUnwrapProgress = smoothstep((p - 0.004) / 0.028);
-  const boxOpenProgress = smoothstep((p - 0.026) / 0.03);
+  const ribbonUnwrapProgress = smoothstep((p - 0.004) / 0.024);
+  const boxOpenProgress = smoothstep((p - 0.022) / 0.026);
 
-  const pamphletLiftProgress = clamp((p - 0.064) / 0.016, 0, 1);
-  const ribbonGuideProgress = clamp((p - 0.088) / 0.034, 0, 1);
-  const pamphletUnfoldProgress = smoothstep((p - 0.092) / 0.02);
-  const pamphletReadPanProgress = smoothstep((p - 0.114) / 0.018);
-  const pamphletFlyOffProgress = clamp((p - 0.136) / 0.012, 0, 1);
+  const pamphletLiftProgress = clamp((p - 0.056) / 0.015, 0, 1);
+  const ribbonGuideProgress = clamp((p - 0.078) / 0.03, 0, 1);
+  const pamphletUnfoldProgress = smoothstep((p - 0.082) / 0.018);
+  const pamphletReadPanProgress = smoothstep((p - 0.102) / 0.016);
+  const pamphletFlyOffProgress = clamp((p - 0.121) / 0.011, 0, 1);
 
-  const secondLiftProgress = clamp((p - 0.148) / 0.016, 0, 1);
-  const secondFlipProgress = smoothstep((p - 0.176) / 0.02);
-  const secondFlyOffProgress = clamp((p - 0.209) / 0.011, 0, 1);
+  const secondLiftProgress = clamp((p - 0.132) / 0.014, 0, 1);
+  const secondFlipProgress = smoothstep((p - 0.157) / 0.018);
+  const secondFlyOffProgress = clamp((p - 0.188) / 0.01, 0, 1);
 
-  const thirdLiftProgress = clamp((p - 0.22) / 0.016, 0, 1);
-  const thirdWipeProgress = smoothstep((p - 0.248) / 0.02);
-  const thirdFlyOffProgress = clamp((p - 0.281) / 0.011, 0, 1);
+  const thirdLiftProgress = clamp((p - 0.198) / 0.014, 0, 1);
+  const thirdWipeProgress = smoothstep((p - 0.223) / 0.018);
+  const thirdFlyOffProgress = clamp((p - 0.254) / 0.01, 0, 1);
 
-  const fourthLiftProgress = clamp((p - 0.292) / 0.016, 0, 1);
-  const fourthUnfoldProgress = smoothstep((p - 0.32) / 0.02);
-  const fourthReadPanProgress = smoothstep((p - 0.342) / 0.012);
-  const sargaRevealProgress = smoothstep((p - 0.356) / 0.013);
-  const fourthFlyOffProgress = clamp((p - 0.371) / 0.011, 0, 1);
+  const fourthLiftProgress = clamp((p - 0.264) / 0.014, 0, 1);
+  const fourthUnfoldProgress = smoothstep((p - 0.29) / 0.018);
+  const fourthReadPanProgress = smoothstep((p - 0.31) / 0.011);
+  const sargaRevealProgress = smoothstep((p - 0.323) / 0.011);
+  const fourthFlyOffProgress = clamp((p - 0.336) / 0.01, 0, 1);
 
-  const fifthCardLiftProgress = clamp((p - 0.382) / 0.016, 0, 1);
-  const fifthCardFlipProgress = smoothstep((p - 0.41) / 0.02);
-  const fifthCardFlyOffProgress = clamp((p - 0.443) / 0.011, 0, 1);
+  const fifthCardLiftProgress = clamp((p - 0.346) / 0.014, 0, 1);
+  const fifthCardFlipProgress = smoothstep((p - 0.371) / 0.018);
+  const fifthCardFlyOffProgress = clamp((p - 0.402) / 0.01, 0, 1);
 
-  const sixthCardLiftProgress = clamp((p - 0.454) / 0.016, 0, 1);
-  const sixthCardWipeProgress = smoothstep((p - 0.482) / 0.02);
-  const sixthCardFlyOffProgress = clamp((p - 0.515) / 0.011, 0, 1);
+  const sixthCardLiftProgress = clamp((p - 0.412) / 0.014, 0, 1);
+  const sixthCardWipeProgress = smoothstep((p - 0.437) / 0.018);
+  const sixthCardFlyOffProgress = clamp((p - 0.468) / 0.01, 0, 1);
 
-  const seventhCardLiftProgress = clamp((p - 0.526) / 0.016, 0, 1);
-  const seventhCardVeilProgress = smoothstep((p - 0.554) / 0.02);
-  const seventhCardFlyOffProgress = clamp((p - 0.587) / 0.011, 0, 1);
+  const seventhCardLiftProgress = clamp((p - 0.478) / 0.014, 0, 1);
+  const seventhCardVeilProgress = smoothstep((p - 0.503) / 0.018);
+  const seventhCardFlyOffProgress = clamp((p - 0.534) / 0.01, 0, 1);
 
-  const eighthCardLiftProgress = clamp((p - 0.598) / 0.016, 0, 1);
-  const eighthCardPartProgress = smoothstep((p - 0.626) / 0.02);
-  const eighthCardFlyOffProgress = clamp((p - 0.659) / 0.011, 0, 1);
+  const eighthCardLiftProgress = clamp((p - 0.544) / 0.014, 0, 1);
+  const eighthCardPartProgress = smoothstep((p - 0.569) / 0.018);
+  const eighthCardFlyOffProgress = clamp((p - 0.6) / 0.01, 0, 1);
 
-  const ninthCardLiftProgress = clamp((p - 0.67) / 0.018, 0, 1);
-  const ninthCardRipProgress = smoothstep((p - 0.702) / 0.026);
-  const ninthCardFlyOffProgress = clamp((p - 0.739) / 0.011, 0, 1);
+  const ninthCardLiftProgress = clamp((p - 0.61) / 0.016, 0, 1);
+  const ninthCardRipProgress = smoothstep((p - 0.638) / 0.024);
+  const ninthCardFlyOffProgress = clamp((p - 0.67) / 0.01, 0, 1);
 
-  // Extended crowning Finale (Darshan): 25% of total scroll track for unhurried lift, zoom-out chase & Chakra burst
-  const tenthCardJourneyProgress = clamp((p - 0.75) / 0.085, 0, 1);
-  const tenthRibbonTryProgress = clamp((p - 0.838) / 0.05, 0, 1);
-  const tenthChakraProgress = smoothstep((p - 0.888) / 0.05);
-  const tenthReadPanProgress = smoothstep((p - 0.94) / 0.042);
-  const tenthFinaleSettleProgress = smoothstep((p - 0.984) / 0.016);
+  // 10th Finale (Darshan)
+  const tenthCardJourneyProgress = clamp((p - 0.68) / 0.072, 0, 1);
+  const tenthRibbonTryProgress = clamp((p - 0.755) / 0.042, 0, 1);
+  const tenthChakraProgress = smoothstep((p - 0.797) / 0.042);
+  const tenthReadPanProgress = smoothstep((p - 0.841) / 0.036);
+  const tenthFinaleSettleProgress = smoothstep((p - 0.878) / 0.016);
+
+  // 11th Signature Epilogue: camera leaves Darshan toward flying ribbon -> reveals "Ahammed Yusuf B"
+  const epilogueCameraProgress = smoothstep((p - 0.895) / 0.045);
+  const epilogueRibbonProgress = clamp((p - 0.908) / 0.076, 0, 1);
+  const signatureRevealProgress = smoothstep((p - 0.942) / 0.034);
 
   const dim1 =
-    smoothstep((p - 0.072) / 0.01) * (1 - smoothstep((p - 0.135) / 0.01));
+    smoothstep((p - 0.063) / 0.009) * (1 - smoothstep((p - 0.12) / 0.009));
   const dim2 =
-    smoothstep((p - 0.156) / 0.01) * (1 - smoothstep((p - 0.206) / 0.01));
+    smoothstep((p - 0.139) / 0.009) * (1 - smoothstep((p - 0.185) / 0.009));
   const dim3 =
-    smoothstep((p - 0.228) / 0.01) * (1 - smoothstep((p - 0.278) / 0.01));
+    smoothstep((p - 0.205) / 0.009) * (1 - smoothstep((p - 0.251) / 0.009));
   const dim4 =
-    smoothstep((p - 0.3) / 0.01) * (1 - smoothstep((p - 0.368) / 0.01));
+    smoothstep((p - 0.271) / 0.009) * (1 - smoothstep((p - 0.333) / 0.009));
   const dim5 =
-    smoothstep((p - 0.39) / 0.01) * (1 - smoothstep((p - 0.44) / 0.01));
+    smoothstep((p - 0.353) / 0.009) * (1 - smoothstep((p - 0.399) / 0.009));
   const dim6 =
-    smoothstep((p - 0.462) / 0.01) * (1 - smoothstep((p - 0.512) / 0.01));
+    smoothstep((p - 0.419) / 0.009) * (1 - smoothstep((p - 0.465) / 0.009));
   const dim7 =
-    smoothstep((p - 0.534) / 0.01) * (1 - smoothstep((p - 0.584) / 0.01));
+    smoothstep((p - 0.485) / 0.009) * (1 - smoothstep((p - 0.531) / 0.009));
   const dim8 =
-    smoothstep((p - 0.606) / 0.01) * (1 - smoothstep((p - 0.656) / 0.01));
+    smoothstep((p - 0.551) / 0.009) * (1 - smoothstep((p - 0.597) / 0.009));
   const dim9 =
-    smoothstep((p - 0.678) / 0.01) * (1 - smoothstep((p - 0.736) / 0.01));
+    smoothstep((p - 0.618) / 0.009) * (1 - smoothstep((p - 0.667) / 0.009));
   const dim10 =
-    smoothstep((p - 0.934) / 0.012) * (1 - smoothstep((p - 0.982) / 0.012));
+    smoothstep((p - 0.835) / 0.01) * (1 - smoothstep((p - 0.876) / 0.01));
 
   const backdropDim = Math.max(
     Math.max(dim1, dim2, dim3, dim4, dim5, dim6, dim7, dim8, dim9) * 0.66,
     dim10 * 0.4
   );
 
-  const isReadingCover = p >= 0.08 && p < 0.092;
-  const isReadingLetter = p >= 0.112 && p < 0.136;
-  const isReadingSecondFront = p >= 0.164 && p < 0.176;
-  const isReadingSecondBack = p >= 0.196 && p < 0.209;
-  const isReadingThirdFront = p >= 0.236 && p < 0.248;
-  const isReadingThirdBack = p >= 0.268 && p < 0.281;
-  const isReadingFourthCover = p >= 0.308 && p < 0.32;
-  const isReadingFourthLetter = p >= 0.34 && p < 0.371;
-  const isReadingFifthFront = p >= 0.398 && p < 0.41;
-  const isReadingFifthBack = p >= 0.43 && p < 0.443;
-  const isReadingSixthFront = p >= 0.47 && p < 0.482;
-  const isReadingSixthBack = p >= 0.502 && p < 0.515;
-  const isReadingSeventhFront = p >= 0.542 && p < 0.554;
-  const isReadingSeventhBack = p >= 0.574 && p < 0.587;
-  const isReadingEighthFront = p >= 0.614 && p < 0.626;
-  const isReadingEighthBack = p >= 0.646 && p < 0.659;
-  const isReadingNinthFront = p >= 0.688 && p < 0.702;
-  const isReadingNinthBack = p >= 0.728 && p < 0.739;
-  const isReadingTenthCover = p >= 0.83 && p < 0.838;
-  const isTenthRibbonTrying = p >= 0.838 && p < 0.888;
-  const isTenthChakraOpening = p >= 0.888 && p < 0.938;
-  const isReadingTenthLetter = p >= 0.938 && p < 0.994;
+  const isReadingCover = p >= 0.071 && p < 0.082;
+  const isReadingLetter = p >= 0.1 && p < 0.121;
+  const isReadingSecondFront = p >= 0.146 && p < 0.157;
+  const isReadingSecondBack = p >= 0.175 && p < 0.188;
+  const isReadingThirdFront = p >= 0.212 && p < 0.223;
+  const isReadingThirdBack = p >= 0.241 && p < 0.254;
+  const isReadingFourthCover = p >= 0.278 && p < 0.29;
+  const isReadingFourthLetter = p >= 0.308 && p < 0.336;
+  const isReadingFifthFront = p >= 0.36 && p < 0.371;
+  const isReadingFifthBack = p >= 0.389 && p < 0.402;
+  const isReadingSixthFront = p >= 0.426 && p < 0.437;
+  const isReadingSixthBack = p >= 0.455 && p < 0.468;
+  const isReadingSeventhFront = p >= 0.492 && p < 0.503;
+  const isReadingSeventhBack = p >= 0.521 && p < 0.534;
+  const isReadingEighthFront = p >= 0.558 && p < 0.569;
+  const isReadingEighthBack = p >= 0.587 && p < 0.6;
+  const isReadingNinthFront = p >= 0.626 && p < 0.638;
+  const isReadingNinthBack = p >= 0.662 && p < 0.67;
+  const isReadingTenthCover = p >= 0.748 && p < 0.755;
+  const isTenthRibbonTrying = p >= 0.755 && p < 0.797;
+  const isTenthChakraOpening = p >= 0.797 && p < 0.839;
+  const isReadingTenthLetter = p >= 0.839 && p < 0.895;
+  const isEpilogueFlying = p >= 0.895 && p < 0.976;
+  const isReadingSignature = p >= 0.976 && p < 0.994;
 
   return {
     scrollProgress: p,
@@ -230,6 +232,9 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     tenthChakraProgress,
     tenthReadPanProgress,
     tenthFinaleSettleProgress,
+    epilogueCameraProgress,
+    epilogueRibbonProgress,
+    signatureRevealProgress,
     backdropDim,
     isReadingCover,
     isReadingLetter,
@@ -253,6 +258,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     isTenthRibbonTrying,
     isTenthChakraOpening,
     isReadingTenthLetter,
+    isEpilogueFlying,
+    isReadingSignature,
     isReading:
       isReadingCover ||
       isReadingLetter ||
@@ -273,7 +280,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
       isReadingNinthFront ||
       isReadingNinthBack ||
       isReadingTenthCover ||
-      isReadingTenthLetter,
+      isReadingTenthLetter ||
+      isReadingSignature,
     isFlownOff: p >= 0.994,
   };
 }

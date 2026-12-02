@@ -70,6 +70,8 @@ type StageBeat =
   | 'tenthStruggle'
   | 'tenthChakra'
   | 'tenthLetter'
+  | 'epilogueFlying'
+  | 'signature'
   | 'flownOff';
 
 type ReadingFocus =
@@ -92,7 +94,8 @@ type ReadingFocus =
   | 'ninthFront'
   | 'ninthBack'
   | 'tenthCover'
-  | 'tenthLetter';
+  | 'tenthLetter'
+  | 'signature';
 
 function resolveHint(beat: StageBeat): string {
   switch (beat) {
@@ -134,6 +137,10 @@ function resolveHint(beat: StageBeat): string {
       return "[ sealed — won't open ]";
     case 'tenthChakra':
       return '[ light awakens ]';
+    case 'epilogueFlying':
+      return '[ follow the ribbon... ]';
+    case 'signature':
+      return '[ always yours ]';
     case 'secondBack':
     case 'thirdBack':
     case 'fifthBack':
@@ -192,6 +199,10 @@ export default function AsciiBoxStage() {
       let nextBeat: StageBeat = 'closed';
       if (stage.isFlownOff) {
         nextBeat = 'flownOff';
+      } else if (stage.isReadingSignature) {
+        nextBeat = 'signature';
+      } else if (stage.isEpilogueFlying || stage.epilogueCameraProgress > 0.02) {
+        nextBeat = 'epilogueFlying';
       } else if (stage.isReadingTenthLetter) {
         nextBeat = 'tenthLetter';
       } else if (stage.isTenthChakraOpening || stage.tenthChakraProgress > 0.02) {
@@ -264,8 +275,10 @@ export default function AsciiBoxStage() {
         nextBeat = 'unwrapping';
       }
 
-      const nextFocus: ReadingFocus = stage.isReadingTenthLetter
-        ? 'tenthLetter'
+      const nextFocus: ReadingFocus = stage.isReadingSignature
+        ? 'signature'
+        : stage.isReadingTenthLetter
+          ? 'tenthLetter'
         : stage.isReadingTenthCover
           ? 'tenthCover'
           : stage.isReadingNinthBack
@@ -343,55 +356,59 @@ export default function AsciiBoxStage() {
       document.documentElement.scrollHeight - window.innerHeight
     );
     const current = window.scrollY / maxScroll;
-    let targetRatio = 0.06;
+    let targetRatio = 0.052;
     if (current >= 0.992) {
       targetRatio = 0;
-    } else if (current >= 0.938) {
+    } else if (current >= 0.974) {
       targetRatio = 0.997;
-    } else if (current >= 0.888) {
-      targetRatio = 0.962;
-    } else if (current >= 0.836) {
-      targetRatio = 0.913;
-    } else if (current >= 0.828) {
-      targetRatio = 0.863;
-    } else if (current >= 0.728) {
-      targetRatio = 0.834;
-    } else if (current >= 0.688) {
-      targetRatio = 0.733;
-    } else if (current >= 0.646) {
-      targetRatio = 0.695;
-    } else if (current >= 0.614) {
-      targetRatio = 0.652;
-    } else if (current >= 0.574) {
-      targetRatio = 0.62;
-    } else if (current >= 0.542) {
-      targetRatio = 0.58;
-    } else if (current >= 0.502) {
-      targetRatio = 0.548;
-    } else if (current >= 0.47) {
-      targetRatio = 0.508;
-    } else if (current >= 0.43) {
-      targetRatio = 0.476;
-    } else if (current >= 0.398) {
-      targetRatio = 0.436;
-    } else if (current >= 0.34) {
-      targetRatio = 0.404;
+    } else if (current >= 0.895) {
+      targetRatio = 0.985;
+    } else if (current >= 0.839) {
+      targetRatio = 0.959;
+    } else if (current >= 0.797) {
+      targetRatio = 0.865;
+    } else if (current >= 0.755) {
+      targetRatio = 0.818;
+    } else if (current >= 0.745) {
+      targetRatio = 0.776;
+    } else if (current >= 0.662) {
+      targetRatio = 0.752;
+    } else if (current >= 0.626) {
+      targetRatio = 0.666;
+    } else if (current >= 0.587) {
+      targetRatio = 0.632;
+    } else if (current >= 0.558) {
+      targetRatio = 0.593;
+    } else if (current >= 0.521) {
+      targetRatio = 0.563;
+    } else if (current >= 0.492) {
+      targetRatio = 0.527;
+    } else if (current >= 0.455) {
+      targetRatio = 0.497;
+    } else if (current >= 0.426) {
+      targetRatio = 0.461;
+    } else if (current >= 0.389) {
+      targetRatio = 0.431;
+    } else if (current >= 0.36) {
+      targetRatio = 0.395;
     } else if (current >= 0.308) {
-      targetRatio = 0.356;
-    } else if (current >= 0.268) {
-      targetRatio = 0.314;
-    } else if (current >= 0.236) {
-      targetRatio = 0.274;
-    } else if (current >= 0.196) {
-      targetRatio = 0.242;
-    } else if (current >= 0.164) {
-      targetRatio = 0.202;
-    } else if (current >= 0.112) {
-      targetRatio = 0.17;
-    } else if (current >= 0.08) {
-      targetRatio = 0.133;
-    } else if (current >= 0.056) {
-      targetRatio = 0.086;
+      targetRatio = 0.365;
+    } else if (current >= 0.278) {
+      targetRatio = 0.328;
+    } else if (current >= 0.241) {
+      targetRatio = 0.284;
+    } else if (current >= 0.212) {
+      targetRatio = 0.247;
+    } else if (current >= 0.175) {
+      targetRatio = 0.217;
+    } else if (current >= 0.146) {
+      targetRatio = 0.181;
+    } else if (current >= 0.1) {
+      targetRatio = 0.151;
+    } else if (current >= 0.071) {
+      targetRatio = 0.119;
+    } else if (current >= 0.048) {
+      targetRatio = 0.076;
     }
     window.scrollTo({
       top: Math.round(targetRatio * maxScroll),
@@ -449,8 +466,10 @@ export default function AsciiBoxStage() {
         <canvas ref={canvasRef} className={styles.canvas} />
         {readingFocus !== 'none' && (
           <p className={styles.srOnly}>
-            {readingFocus === 'tenthLetter'
-              ? DARSHAN_LETTER_DESCRIPTION
+            {readingFocus === 'signature'
+              ? 'Signed in cursive: Ahammed Yusuf B.'
+              : readingFocus === 'tenthLetter'
+                ? DARSHAN_LETTER_DESCRIPTION
               : readingFocus === 'tenthCover'
                 ? DARSHAN_COVER_DESCRIPTION
                 : readingFocus === 'ninthBack'

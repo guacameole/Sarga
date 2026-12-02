@@ -198,10 +198,15 @@ const MOOD_DUSK = new THREE.Color('#a44820');
 const MOOD_LEG = new THREE.Color('#2b468c');
 const MOOD_LOTUS = new THREE.Color('#8c4260');
 const MOOD_DARSHAN = new THREE.Color('#c89238');
+const MOOD_EPILOGUE = new THREE.Color('#283b7a');
 const GOLD_OUTER = new THREE.Color('#f0c878');
 const GOLD_INNER = new THREE.Color('#f6d796');
 
 function resolveMoodColor(stage: ScrollStageState, targetOut: THREE.Color): void {
+  if (stage.epilogueCameraProgress > 0.12) {
+    targetOut.copy(MOOD_EPILOGUE);
+    return;
+  }
   if (stage.ninthCardFlyOffProgress > 0.4 || stage.tenthCardJourneyProgress > 0.02) {
     targetOut.copy(MOOD_DARSHAN);
     return;
@@ -411,8 +416,10 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
       outerMandalaMesh.rotation.z = elapsed * 0.024 * motionScale;
       outerMandalaMesh.scale.setScalar(breath * aspectScale);
       outerMandalaMat.color.copy(currentMood).lerp(GOLD_OUTER, 0.72);
-      // Hide static backdrop mandalas once Darshan's living Chakra halo takes over behind the finale letter
-      const chakraTakeover = clamp(stage.tenthChakraProgress * 1.4, 0, 1);
+      // Hide static backdrop mandalas once Darshan's Chakra halo takes over, restore softly during epilogue night
+      const chakraTakeover =
+        clamp(stage.tenthChakraProgress * 1.4, 0, 1) *
+        (1 - stage.epilogueCameraProgress * 0.45);
       outerMandalaMat.opacity = clamp(
         0.12 * openLift * readDuck * (1 - chakraTakeover * 0.85),
         0.015,
