@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { clamp, damp } from '@/lib/asciiRamp';
 import {
-  DEVI_COVER_DATA,
   DEVI_DIMENSIONS,
   DEVI_INK_ALPHAS,
   DEVI_INK_RGB,
@@ -15,6 +14,7 @@ import {
   CONSTELLATION_SLOTS,
 } from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
+import type { TrikalaFonts } from './trikalaPamphletActor';
 import {
   buildCardSlabGeometry,
   createPamphletFlightRig,
@@ -33,7 +33,7 @@ export interface DeviPamphletActor {
   sargaEntryYFrac: number;
   sargaExitXFrac: number;
   sargaExitYFrac: number;
-  setLetterFont: (fontFamily: string) => void;
+  setFonts: (fonts: TrikalaFonts) => void;
   update: (params: {
     dt: number;
     elapsed: number;
@@ -43,12 +43,11 @@ export interface DeviPamphletActor {
   dispose: () => void;
 }
 
-const [CK_X0, CK_Y0, CK_X1, CK_Y1] = DEVI_COVER_DATA.cardBox;
-const CK_RAW_W = CK_X1 - CK_X0; // 798
-const CK_RAW_H = CK_Y1 - CK_Y0; // 1063
-const COVER_SCALE = 1.3;
-const COVER_W = Math.round(CK_RAW_H * COVER_SCALE); // 1382 (rotated CCW upright)
-const COVER_H = Math.round(CK_RAW_W * COVER_SCALE); // 1037
+// Match 3D panel aspect ratio 1.38 : 0.72 (zero stretch distortion)
+const COVER_W = 1536;
+const COVER_H = Math.round(
+  COVER_W * (DEVI_DIMENSIONS.panelDepth / DEVI_DIMENSIONS.width)
+); // 801
 
 const [LT_X0, LT_Y0, LT_X1, LT_Y1] = DEVI_LETTER_DATA.box;
 const LT_RAW_W = LT_X1 - LT_X0; // 2534
@@ -74,71 +73,128 @@ function tracePolygon(
   ctx.closePath();
 }
 
+function buildTornKraftPolygon(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  seed: number
+): Array<[number, number]> {
+  const rnd = createSeededPrng(seed);
+  const pts: Array<[number, number]> = [];
+  const topSteps = 34;
+  const sideSteps = 20;
+
+  for (let i = 0; i <= topSteps; i++) {
+    const u = i / topSteps;
+    const x = x0 + (x1 - x0) * u;
+    const wave = Math.sin(u * 13 + 0.5) * 6.5 + (rnd() - 0.5) * 11;
+    pts.push([x, y0 + wave]);
+  }
+  for (let i = 1; i <= sideSteps; i++) {
+    const u = i / sideSteps;
+    const y = y0 + (y1 - y0) * u;
+    const wave = (rnd() - 0.5) * 10;
+    pts.push([x1 + wave, y]);
+  }
+  for (let i = topSteps - 1; i >= 0; i--) {
+    const u = i / topSteps;
+    const x = x0 + (x1 - x0) * u;
+    const wave = Math.cos(u * 11 + 1.1) * 7.5 + (rnd() - 0.5) * 12;
+    pts.push([x, y1 + wave]);
+  }
+  for (let i = sideSteps - 1; i >= 1; i--) {
+    const u = i / sideSteps;
+    const y = y0 + (y1 - y0) * u;
+    const wave = (rnd() - 0.5) * 10;
+    pts.push([x0 + wave, y]);
+  }
+  return pts;
+}
+
 /**
- * Paints the Devi cover face (turned upright CCW):
- * smooth matte black cardstock (#242427 -> #19191b) holding a torn brown kraft
- * square strip signed "Devi / देवी" in layered white ink.
+ * Paints the Devi front cover matching Trikala & Darshan:
+ * clean matte charcoal cardstock with hairline crease highlights, torn warm
+ * brown kraft strip with deckled fibers, and crisp white "Devi / देवी" ink.
  */
-function paintCoverCanvas(ctx: CanvasRenderingContext2D): void {
+function paintCoverCanvas(
+  ctx: CanvasRenderingContext2D,
+  fonts: TrikalaFonts
+): void {
   const rnd = createSeededPrng(7104);
 
-  ctx.save();
-  ctx.scale(COVER_SCALE, COVER_SCALE);
-  ctx.translate(0, CK_RAW_W);
-  ctx.rotate(-Math.PI * 0.5);
-  ctx.translate(-CK_X0, -CK_Y0);
+  ctx.clearRect(0, 0, COVER_W, COVER_H);
 
-  // Smooth dark charcoal cover cardstock (no speckle grain)
-  const cardGrad = ctx.createLinearGradient(CK_X0, CK_Y0, CK_X1, CK_Y1);
+  // Dark matte cardstock base (#242427 -> #19191b)
+  const cardGrad = ctx.createLinearGradient(0, 0, COVER_W, COVER_H);
   cardGrad.addColorStop(0, DEVI_PALETTE.card[0]);
   cardGrad.addColorStop(1, DEVI_PALETTE.card[1]);
   ctx.fillStyle = cardGrad;
-  ctx.fillRect(CK_X0, CK_Y0, CK_RAW_W, CK_RAW_H);
+  ctx.fillRect(0, 0, COVER_W, COVER_H);
+
+  // Fine matte cardstock grain matching Trikala
+  for (let i = 0; i < 6500; i++) {
+    const shade = rnd() > 0.5 ? 255 : 0;
+    ctx.fillStyle = `rgba(${shade},${shade},${shade},${rnd() * 0.035})`;
+    ctx.fillRect(rnd() * COVER_W, rnd() * COVER_H, 1 + rnd(), 1 + rnd());
+  }
+
+  // Subtle inward fold score marks & card rim highlight matching Darshan
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.048)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, COVER_H * 0.5);
+  ctx.lineTo(COVER_W, COVER_H * 0.5);
+  ctx.moveTo(COVER_W * 0.54, 0);
+  ctx.lineTo(COVER_W * 0.54, COVER_H);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, 1.5, COVER_W - 3, COVER_H - 3);
+
+  // Clean torn brown kraft rectangular strip framed warmly by dark cardstock margin
+  const kx0 = Math.round(COVER_W * 0.165);
+  const kx1 = Math.round(COVER_W * 0.835);
+  const ky0 = Math.round(COVER_H * 0.16);
+  const ky1 = Math.round(COVER_H * 0.84);
+  const poly = buildTornKraftPolygon(kx0, ky0, kx1, ky1, 7104);
 
   ctx.save();
-  tracePolygon(ctx, DEVI_COVER_DATA.card);
-  ctx.strokeStyle = 'rgba(255,255,255,0.035)';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.restore();
-
-  // Torn brown kraft square strip with drop shadow & authentic craft fibers
-  const [kx0, ky0, kx1, ky1] = DEVI_COVER_DATA.kraftBox;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 5;
   const kraftGrad = ctx.createLinearGradient(kx0, ky0, kx1, ky1);
   kraftGrad.addColorStop(0, DEVI_PALETTE.kraft[0]);
   kraftGrad.addColorStop(1, DEVI_PALETTE.kraft[1]);
-
-  ctx.save();
-  ctx.shadowColor = 'rgba(0,0,0,0.5)';
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetX = 1;
-  ctx.shadowOffsetY = 3;
   ctx.fillStyle = kraftGrad;
-  tracePolygon(ctx, DEVI_COVER_DATA.kraft);
+  tracePolygon(ctx, poly);
   ctx.fill();
   ctx.restore();
 
+  // Kraft paper fibers & deckled white cotton tear edge matching Trikala & Darshan
   ctx.save();
-  tracePolygon(ctx, DEVI_COVER_DATA.kraft);
+  tracePolygon(ctx, poly);
   ctx.clip();
   const kw = kx1 - kx0;
   const kh = ky1 - ky0;
-  for (let i = 0; i < Math.round(kw * kh * 0.0032); i++) {
-    ctx.fillStyle = `rgba(82,66,46,${rnd() * 0.3})`;
+  for (let i = 0; i < Math.round(kw * kh * 0.0028); i++) {
+    ctx.fillStyle = `rgba(74, 58, 38, ${rnd() * 0.24})`;
     ctx.fillRect(
       kx0 + rnd() * kw,
       ky0 + rnd() * kh,
-      1 + rnd() * 1.5,
-      1 + rnd() * 1.5
+      1 + rnd() * 1.6,
+      1 + rnd() * 1.6
     );
   }
   ctx.lineWidth = 1;
-  for (let i = 0; i < Math.round(kw * kh * 0.0004); i++) {
+  for (let i = 0; i < Math.round(kw * kh * 0.00045); i++) {
     const ax = kx0 + rnd() * kw;
     const ay = ky0 + rnd() * kh;
-    const len = 3 + rnd() * 8;
+    const len = 4 + rnd() * 9;
     const ang = rnd() * Math.PI * 2;
-    ctx.strokeStyle = `rgba(226,214,192,${0.12 + rnd() * 0.22})`;
+    ctx.strokeStyle = `rgba(232, 220, 198, ${0.14 + rnd() * 0.22})`;
     ctx.beginPath();
     ctx.moveTo(ax, ay);
     ctx.lineTo(ax + Math.cos(ang) * len, ay + Math.sin(ang) * len);
@@ -146,25 +202,45 @@ function paintCoverCanvas(ctx: CanvasRenderingContext2D): void {
   }
 
   ctx.lineJoin = 'round';
-  tracePolygon(ctx, DEVI_COVER_DATA.kraft);
-  ctx.strokeStyle = 'rgba(224,210,186,0.55)';
-  ctx.lineWidth = 8;
+  tracePolygon(ctx, poly);
+  ctx.strokeStyle = 'rgba(236, 222, 198, 0.52)';
+  ctx.lineWidth = 9;
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(120,104,82,0.35)';
+  ctx.strokeStyle = 'rgba(116, 98, 76, 0.34)';
   ctx.lineWidth = 2;
   ctx.stroke();
   ctx.restore();
 
-  // Four nested white-ink SVG tone passes for "Devi / देवी"
-  DEVI_COVER_DATA.levels.forEach((pathStr, idx) => {
-    ctx.save();
-    ctx.fillStyle = `rgba(${DEVI_INK_RGB},${DEVI_INK_ALPHAS[idx]})`;
-    ctx.shadowColor = 'rgba(255,255,255,0.25)';
-    ctx.shadowBlur = 1.5;
-    ctx.fill(new Path2D(pathStr), 'evenodd');
-    ctx.restore();
-  });
+  // Crisp white ink calligraphy: "Devi" with trailing flourish + "देवी" below right
+  ctx.save();
+  ctx.fillStyle = '#fbfaf6';
+  ctx.strokeStyle = '#fbfaf6';
+  ctx.shadowColor = 'rgba(255, 255, 255, 0.32)';
+  ctx.shadowBlur = 2.6;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
 
+  const titleX = COVER_W * 0.49;
+  const titleY = COVER_H * 0.55;
+  ctx.font = `164px ${fonts.latin}`;
+  ctx.fillText('Devi', titleX, titleY);
+
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(COVER_W * 0.555, COVER_H * 0.536);
+  ctx.quadraticCurveTo(
+    COVER_W * 0.645,
+    COVER_H * 0.508,
+    COVER_W * 0.728,
+    COVER_H * 0.466
+  );
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.font = `40px ${fonts.deva}`;
+  ctx.fillStyle = 'rgba(251, 250, 246, 0.92)';
+  ctx.fillText('देवी', COVER_W * 0.528, COVER_H * 0.642);
   ctx.restore();
 }
 
@@ -305,10 +381,10 @@ function paintSargaCanvas(ctx: CanvasRenderingContext2D): void {
  * reveals the "Sarga" signature via a randomized ribbon sweep at the bottom end.
  */
 export function createDeviPamphletActor(
-  initialLetterFont: string,
+  initialFonts: TrikalaFonts,
   randSeed: number = Math.random()
 ): DeviPamphletActor {
-  let activeLetterFont = initialLetterFont;
+  let activeFonts = initialFonts;
   const rng = createSeededPrng(
     Math.floor(clamp(randSeed, 0, 0.9999) * 900000) + 419
   );
@@ -322,7 +398,7 @@ export function createDeviPamphletActor(
   coverCanvas.height = COVER_H;
   const coverCtx = coverCanvas.getContext('2d');
   if (coverCtx) {
-    paintCoverCanvas(coverCtx);
+    paintCoverCanvas(coverCtx, activeFonts);
   }
 
   const letterCanvas = document.createElement('canvas');
@@ -330,7 +406,7 @@ export function createDeviPamphletActor(
   letterCanvas.height = LETTER_H;
   const letterCtx = letterCanvas.getContext('2d');
   if (letterCtx) {
-    paintLetterCanvas(letterCtx, activeLetterFont);
+    paintLetterCanvas(letterCtx, activeFonts.letter);
   }
 
   const bumpCanvas = document.createElement('canvas');
@@ -632,10 +708,14 @@ export function createDeviPamphletActor(
     sargaEntryYFrac,
     sargaExitXFrac,
     sargaExitYFrac,
-    setLetterFont: (fontFamily: string) => {
-      activeLetterFont = fontFamily;
+    setFonts: (fonts: TrikalaFonts) => {
+      activeFonts = fonts;
+      if (coverCtx) {
+        paintCoverCanvas(coverCtx, activeFonts);
+        coverMap.needsUpdate = true;
+      }
       if (letterCtx) {
-        paintLetterCanvas(letterCtx, activeLetterFont);
+        paintLetterCanvas(letterCtx, activeFonts.letter);
         letterMap.needsUpdate = true;
       }
     },

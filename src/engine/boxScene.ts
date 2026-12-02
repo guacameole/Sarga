@@ -290,7 +290,7 @@ export function mountAsciiBoxScene(
   scene3d.add(darshanPamphlet.sanctuaryAnchor);
   scene3d.add(darshanPamphlet.group);
 
-  const deviPamphlet = createDeviPamphletActor(readTwoPointsPoemFont());
+  const deviPamphlet = createDeviPamphletActor(readTrikalaFonts());
   boxParts.papersAnchor.add(deviPamphlet.trayRestAnchor);
   scene3d.add(deviPamphlet.group);
 
@@ -356,6 +356,8 @@ export function mountAsciiBoxScene(
       document.fonts.load(`56px ${twoPointsFont}`, 'No cloth, no veil'),
       document.fonts.load(`55px ${twoPointsFont}`, 'The long bare line'),
       document.fonts.load(`55px ${twoPointsFont}`, 'One slender stem'),
+      document.fonts.load(`168px ${fonts.latin}`, 'Devi'),
+      document.fonts.load(`42px ${fonts.deva}`, 'देवी'),
       document.fonts.load(`52px ${twoPointsFont}`, 'Devi (noun)'),
       document.fonts.load(`176px ${fonts.latin}`, 'Darshan'),
       document.fonts.load(`44px ${fonts.deva}`, 'दर्शन'),
@@ -376,7 +378,7 @@ export function mountAsciiBoxScene(
         lotusPamphlet.setPoemFont(poemFont);
         darshanPamphlet.setFonts(latestFonts);
         signatureEpilogue.setSignatureFont(latestFonts.latin);
-        deviPamphlet.setLetterFont(poemFont);
+        deviPamphlet.setFonts(latestFonts);
       }
     });
   }
