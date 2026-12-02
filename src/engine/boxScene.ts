@@ -2,6 +2,12 @@ import * as THREE from 'three';
 import { createAnkletGestureActor } from './ankletGestureActor';
 import { createBinduApertureActor } from './binduApertureActor';
 import { createCelestialBackdropActor } from './celestialBackdropActor';
+import { createChakraRevealActor } from './chakraRevealActor';
+import {
+  computeDarshanFlightPoint,
+  createDarshanPamphletActor,
+  DARSHAN_SANCTUARY_CENTER,
+} from './darshanPamphletActor';
 import { createDeviPamphletActor } from './deviPamphletActor';
 import { createDiyaFlameActor } from './diyaFlameActor';
 import { createDuskPamphletActor } from './duskPamphletActor';
@@ -12,6 +18,8 @@ import { createFlutePamphletActor } from './flutePamphletActor';
 import { createGoldenThreadActor } from './goldenThreadActor';
 import { createKraftTextures } from './kraftTexture';
 import { createLegPamphletActor } from './legPamphletActor';
+import { createLotusPamphletActor } from './lotusPamphletActor';
+import { createLotusRipActor } from './lotusRipActor';
 import { createMailerBoxModel } from './mailerBoxGeometry';
 import { createPeacockFeatherActor } from './peacockFeatherActor';
 import { createRibbonActor } from './ribbonActor';
@@ -27,6 +35,7 @@ import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
 import { LEG_DIMENSIONS } from '@/lib/legPamphletData';
+import { LOTUS_DIMENSIONS } from '@/lib/lotusPamphletData';
 import { computeScrollStage, type ScrollStageState } from '@/lib/scrollTimeline';
 import { THRESHOLD_DIMENSIONS } from '@/lib/thresholdPamphletData';
 import { TWO_POINTS_DIMENSIONS } from '@/lib/twoPointsPamphletData';
@@ -176,7 +185,7 @@ export function mountAsciiBoxScene(
   const studioEnv = createStudioEnvironment(renderer);
   scene3d.environment = studioEnv.texture;
 
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 40);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
   let baseCamDist = 8.6;
   camera.position.set(0, 2.2, 8.3);
   camera.lookAt(0, 0.06, 0);
@@ -264,6 +273,14 @@ export function mountAsciiBoxScene(
   boxParts.papersAnchor.add(legPamphlet.trayRestAnchor);
   scene3d.add(legPamphlet.group);
 
+  const lotusPamphlet = createLotusPamphletActor(readTwoPointsPoemFont());
+  boxParts.papersAnchor.add(lotusPamphlet.trayRestAnchor);
+  scene3d.add(lotusPamphlet.group);
+
+  const darshanPamphlet = createDarshanPamphletActor(readTrikalaFonts());
+  boxParts.papersAnchor.add(darshanPamphlet.trayRestAnchor);
+  scene3d.add(darshanPamphlet.group);
+
   const deviPamphlet = createDeviPamphletActor(readTwoPointsPoemFont());
   boxParts.papersAnchor.add(deviPamphlet.trayRestAnchor);
   scene3d.add(deviPamphlet.group);
@@ -289,6 +306,13 @@ export function mountAsciiBoxScene(
   const ankletGesture = createAnkletGestureActor();
   scene3d.add(ankletGesture.group);
 
+  const lotusRip = createLotusRipActor();
+  scene3d.add(lotusRip.group);
+
+  const chakraReveal = createChakraRevealActor();
+  scene3d.add(chakraReveal.group);
+  scene3d.add(chakraReveal.light);
+
   const ribbon = createRibbonActor();
   boxParts.root.add(ribbon.boxAttachAnchor);
   scene3d.add(ribbon.group);
@@ -312,11 +336,16 @@ export function mountAsciiBoxScene(
       document.fonts.load(`56px ${twoPointsFont}`, 'Now closer,'),
       document.fonts.load(`56px ${twoPointsFont}`, 'No cloth, no veil'),
       document.fonts.load(`55px ${twoPointsFont}`, 'The long bare line'),
+      document.fonts.load(`55px ${twoPointsFont}`, 'One slender stem'),
       document.fonts.load(`52px ${twoPointsFont}`, 'Devi (noun)'),
+      document.fonts.load(`176px ${fonts.latin}`, 'Darshan'),
+      document.fonts.load(`44px ${fonts.deva}`, 'दर्शन'),
+      document.fonts.load(`56px ${twoPointsFont}`, 'My love,'),
       document.fonts.ready,
     ]).then(() => {
       if (!disposed) {
-        trikalaPamphlet.setFonts(readTrikalaFonts());
+        const latestFonts = readTrikalaFonts();
+        trikalaPamphlet.setFonts(latestFonts);
         const poemFont = readTwoPointsPoemFont();
         twoPointsPamphlet.setPoemFont(poemFont);
         flutePamphlet.setPoemFont(poemFont);
@@ -324,6 +353,8 @@ export function mountAsciiBoxScene(
         facePamphlet.setPoemFont(poemFont);
         duskPamphlet.setPoemFont(poemFont);
         legPamphlet.setPoemFont(poemFont);
+        lotusPamphlet.setPoemFont(poemFont);
+        darshanPamphlet.setFonts(latestFonts);
         deviPamphlet.setLetterFont(poemFont);
       }
     });
@@ -346,6 +377,15 @@ export function mountAsciiBoxScene(
   let lastTime = performance.now();
   let rafId = 0;
   let disposed = false;
+
+  const boxCamPos = new THREE.Vector3();
+  const boxLookTarget = new THREE.Vector3();
+  const trayDarshanWorld = new THREE.Vector3();
+  const darshanPoint = new THREE.Vector3();
+  const camCtrl1 = new THREE.Vector3();
+  const camCtrl2 = new THREE.Vector3();
+  const sanctuaryCamPos = new THREE.Vector3();
+  const finalLookTarget = new THREE.Vector3();
 
   const prefersReducedMotion =
     typeof window !== 'undefined' &&
@@ -429,16 +469,59 @@ export function mountAsciiBoxScene(
     const camPitch = 0.26 + elevRatio * 0.28;
     const camDist = baseCamDist + k.cameraDistanceOffset * 2.4;
     const lookY = 0.04 + elevRatio * 0.26;
-    camera.position.set(
+    boxCamPos.set(
       0,
       lookY + Math.sin(camPitch) * camDist,
       Math.cos(camPitch) * camDist
     );
-    camera.lookAt(0, lookY, 0);
+    boxLookTarget.set(0, lookY, 0);
 
     boxParts.interiorLight.intensity = k.interiorLightIntensity * 0.55;
-
     boxParts.root.updateMatrixWorld(true);
+
+    const journeyU = stage.tenthCardJourneyProgress;
+    if (journeyU > 0.001) {
+      darshanPamphlet.trayRestAnchor.getWorldPosition(trayDarshanWorld);
+      computeDarshanFlightPoint(journeyU, trayDarshanWorld, darshanPoint);
+
+      const sanctuaryDist =
+        (camera.aspect < 0.85
+          ? clamp(3.3 / camera.aspect, 3.8, 6.2)
+          : 3.6) +
+        stage.tenthFinaleSettleProgress * 1.45;
+
+      camCtrl1.set(-0.35, boxCamPos.y + 1.55, boxCamPos.z - 2.4);
+      camCtrl2.set(
+        DARSHAN_SANCTUARY_CENTER.x - 1.0,
+        DARSHAN_SANCTUARY_CENTER.y + 0.7,
+        DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist + 2.6
+      );
+      sanctuaryCamPos.set(
+        DARSHAN_SANCTUARY_CENTER.x + pointerX * 0.14 * motionScale,
+        DARSHAN_SANCTUARY_CENTER.y + pointerY * 0.09 * motionScale,
+        DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist
+      );
+
+      const invJ = 1 - journeyU;
+      const jb0 = invJ * invJ * invJ;
+      const jb1 = 3 * invJ * invJ * journeyU;
+      const jb2 = 3 * invJ * journeyU * journeyU;
+      const jb3 = journeyU * journeyU * journeyU;
+      camera.position
+        .set(0, 0, 0)
+        .addScaledVector(boxCamPos, jb0)
+        .addScaledVector(camCtrl1, jb1)
+        .addScaledVector(camCtrl2, jb2)
+        .addScaledVector(sanctuaryCamPos, jb3);
+
+      const lookRaw = clamp(journeyU / 0.65, 0, 1);
+      const lookBlend = lookRaw * lookRaw * (3 - 2 * lookRaw);
+      finalLookTarget.lerpVectors(boxLookTarget, darshanPoint, lookBlend);
+      camera.lookAt(finalLookTarget);
+    } else {
+      camera.position.copy(boxCamPos);
+      camera.lookAt(boxLookTarget);
+    }
     camera.updateMatrixWorld(true);
 
     trikalaPamphlet.update({ dt, stage, camera });
@@ -448,6 +531,8 @@ export function mountAsciiBoxScene(
     facePamphlet.update({ dt, stage, camera });
     duskPamphlet.update({ dt, elapsed, stage, camera });
     legPamphlet.update({ dt, elapsed, stage, camera });
+    lotusPamphlet.update({ dt, stage, camera });
+    darshanPamphlet.update({ dt, elapsed, stage, camera });
     deviPamphlet.update({ dt, stage, camera });
     trikalaPamphlet.group.updateMatrixWorld(true);
     twoPointsPamphlet.group.updateMatrixWorld(true);
@@ -456,6 +541,8 @@ export function mountAsciiBoxScene(
     facePamphlet.group.updateMatrixWorld(true);
     duskPamphlet.group.updateMatrixWorld(true);
     legPamphlet.group.updateMatrixWorld(true);
+    lotusPamphlet.group.updateMatrixWorld(true);
+    darshanPamphlet.group.updateMatrixWorld(true);
     deviPamphlet.group.updateMatrixWorld(true);
 
     peacockFeather.update({
@@ -529,6 +616,23 @@ export function mountAsciiBoxScene(
       cardWidth: LEG_DIMENSIONS.width,
       cardDepth: LEG_DIMENSIONS.depth,
     });
+    lotusRip.update({
+      dt,
+      elapsed,
+      camera,
+      ripProgress: stage.ninthCardRipProgress,
+      cardGroup: lotusPamphlet.group,
+      cardWidth: LOTUS_DIMENSIONS.width,
+      cardDepth: LOTUS_DIMENSIONS.depth,
+    });
+    chakraReveal.update({
+      dt,
+      elapsed,
+      camera,
+      chakraProgress: stage.tenthChakraProgress,
+      settleProgress: stage.tenthFinaleSettleProgress,
+      targetAnchor: darshanPamphlet.chakraCoreAnchor,
+    });
     ribbon.update({
       dt,
       elapsed,
@@ -543,6 +647,11 @@ export function mountAsciiBoxScene(
         topCoverAnchor: deviPamphlet.topCoverAnchor,
         scrollTipAnchor: deviPamphlet.scrollTipAnchor,
         progress: stage.fourthUnfoldProgress,
+      },
+      darshanTryTarget: {
+        cardGroup: darshanPamphlet.group,
+        lipAnchor: darshanPamphlet.struggleLipAnchor,
+        progress: stage.tenthRibbonTryProgress,
       },
     });
 
@@ -573,6 +682,10 @@ export function mountAsciiBoxScene(
     legPamphlet.group.visible =
       stage.seventhCardLiftProgress > 0.05 &&
       stage.eighthCardFlyOffProgress < 0.99;
+    lotusPamphlet.group.visible =
+      stage.eighthCardLiftProgress > 0.05 &&
+      stage.ninthCardFlyOffProgress < 0.99;
+    darshanPamphlet.group.visible = stage.ninthCardLiftProgress > 0.05;
     motesBundle.group.visible = stage.boxOpenProgress > 0.04;
     motesBundle.material.opacity = stage.boxOpenProgress * 0.45;
     boxParts.setBackdropDim(stage.backdropDim);
@@ -618,6 +731,8 @@ export function mountAsciiBoxScene(
       facePamphlet.dispose();
       duskPamphlet.dispose();
       legPamphlet.dispose();
+      lotusPamphlet.dispose();
+      darshanPamphlet.dispose();
       deviPamphlet.dispose();
       peacockFeather.dispose();
       goldenThread.dispose();
@@ -626,6 +741,8 @@ export function mountAsciiBoxScene(
       eyeBlink.dispose();
       duskVeil.dispose();
       ankletGesture.dispose();
+      lotusRip.dispose();
+      chakraReveal.dispose();
       ribbon.dispose();
       celestialBackdrop.dispose();
       boxParts.dispose();

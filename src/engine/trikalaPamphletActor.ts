@@ -531,7 +531,7 @@ export function createTrikalaPamphletActor(
   rootGroup.add(foldOffsetGroup);
 
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.084, 0.01);
+  trayRestAnchor.position.set(0.0, 0.09, 0.01);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, -0.055, 0.0));
 
   const flightRig = createPamphletFlightRig({

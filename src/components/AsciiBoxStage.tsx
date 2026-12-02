@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mountAsciiBoxScene, type BoxSceneController } from '@/engine/boxScene';
 import {
+  DARSHAN_COVER_DESCRIPTION,
+  DARSHAN_LETTER_DESCRIPTION,
+} from '@/lib/darshanPamphletData';
+import {
   DEVI_COVER_DESCRIPTION,
   DEVI_LETTER_DESCRIPTION,
 } from '@/lib/deviPamphletData';
@@ -22,6 +26,10 @@ import {
   LEG_BACK_DESCRIPTION,
   LEG_FRONT_DESCRIPTION,
 } from '@/lib/legPamphletData';
+import {
+  LOTUS_BACK_DESCRIPTION,
+  LOTUS_FRONT_DESCRIPTION,
+} from '@/lib/lotusPamphletData';
 import {
   THRESHOLD_BACK_DESCRIPTION,
   THRESHOLD_FRONT_DESCRIPTION,
@@ -55,6 +63,13 @@ type StageBeat =
   | 'seventhBack'
   | 'eighthFront'
   | 'eighthBack'
+  | 'ninthFront'
+  | 'ninthBack'
+  | 'tenthJourney'
+  | 'tenthCover'
+  | 'tenthStruggle'
+  | 'tenthChakra'
+  | 'tenthLetter'
   | 'flownOff';
 
 type ReadingFocus =
@@ -73,7 +88,11 @@ type ReadingFocus =
   | 'seventhFront'
   | 'seventhBack'
   | 'eighthFront'
-  | 'eighthBack';
+  | 'eighthBack'
+  | 'ninthFront'
+  | 'ninthBack'
+  | 'tenthCover'
+  | 'tenthLetter';
 
 function resolveHint(beat: StageBeat): string {
   switch (beat) {
@@ -89,6 +108,7 @@ function resolveHint(beat: StageBeat): string {
       return '[ scroll to unfold ]';
     case 'reading':
     case 'fourthLetter':
+    case 'tenthLetter':
       return '[ scroll down to read ]';
     case 'secondFront':
       return '[ scroll to turn ]';
@@ -102,17 +122,28 @@ function resolveHint(beat: StageBeat): string {
       return '[ scroll to unveil ]';
     case 'eighthFront':
       return '[ scroll to make room ]';
+    case 'ninthFront':
+      return '[ scroll to bloom ]';
     case 'fourthCover':
       return '[ scroll to unroll ]';
+    case 'tenthJourney':
+      return '[ follow the light... ]';
+    case 'tenthCover':
+      return '[ scroll to open the final seal ]';
+    case 'tenthStruggle':
+      return "[ sealed — won't open ]";
+    case 'tenthChakra':
+      return '[ light awakens ]';
     case 'secondBack':
     case 'thirdBack':
     case 'fifthBack':
     case 'sixthBack':
     case 'seventhBack':
     case 'eighthBack':
+    case 'ninthBack':
       return '[ keep scrolling ]';
     case 'flownOff':
-      return '[ scroll up to return ]';
+      return '[ always yours · scroll up to return ]';
   }
 }
 
@@ -161,6 +192,24 @@ export default function AsciiBoxStage() {
       let nextBeat: StageBeat = 'closed';
       if (stage.isFlownOff) {
         nextBeat = 'flownOff';
+      } else if (stage.isReadingTenthLetter) {
+        nextBeat = 'tenthLetter';
+      } else if (stage.isTenthChakraOpening || stage.tenthChakraProgress > 0.02) {
+        nextBeat = 'tenthChakra';
+      } else if (stage.isTenthRibbonTrying || stage.tenthRibbonTryProgress > 0.02) {
+        nextBeat = 'tenthStruggle';
+      } else if (stage.isReadingTenthCover) {
+        nextBeat = 'tenthCover';
+      } else if (stage.tenthCardJourneyProgress > 0.02) {
+        nextBeat = 'tenthJourney';
+      } else if (stage.ninthCardFlyOffProgress > 0.65) {
+        nextBeat = 'open';
+      } else if (stage.isReadingNinthBack || stage.ninthCardRipProgress > 0.4) {
+        nextBeat = 'ninthBack';
+      } else if (stage.isReadingNinthFront || stage.ninthCardLiftProgress > 0.25) {
+        nextBeat = 'ninthFront';
+      } else if (stage.eighthCardFlyOffProgress > 0.65) {
+        nextBeat = 'open';
       } else if (stage.isReadingEighthBack || stage.eighthCardPartProgress > 0.4) {
         nextBeat = 'eighthBack';
       } else if (stage.isReadingEighthFront || stage.eighthCardLiftProgress > 0.25) {
@@ -215,37 +264,45 @@ export default function AsciiBoxStage() {
         nextBeat = 'unwrapping';
       }
 
-      const nextFocus: ReadingFocus = stage.isReadingEighthBack
-        ? 'eighthBack'
-        : stage.isReadingEighthFront
-          ? 'eighthFront'
-          : stage.isReadingSeventhBack
-            ? 'seventhBack'
-            : stage.isReadingSeventhFront
-              ? 'seventhFront'
-              : stage.isReadingSixthBack
-                ? 'sixthBack'
-                : stage.isReadingSixthFront
-                  ? 'sixthFront'
-                  : stage.isReadingFifthBack
-                    ? 'fifthBack'
-                    : stage.isReadingFifthFront
-                      ? 'fifthFront'
-                      : stage.isReadingFourthLetter
-                        ? 'fourthLetter'
-                        : stage.isReadingFourthCover
-                          ? 'fourthCover'
-                          : stage.isReadingThirdBack
-                            ? 'thirdBack'
-                            : stage.isReadingThirdFront
-                              ? 'thirdFront'
-                              : stage.isReadingSecondBack
-                                ? 'secondBack'
-                                : stage.isReadingSecondFront
-                                  ? 'secondFront'
-                                  : stage.isReadingCover || stage.isReadingLetter
-                                    ? 'trikala'
-                                    : 'none';
+      const nextFocus: ReadingFocus = stage.isReadingTenthLetter
+        ? 'tenthLetter'
+        : stage.isReadingTenthCover
+          ? 'tenthCover'
+          : stage.isReadingNinthBack
+            ? 'ninthBack'
+            : stage.isReadingNinthFront
+              ? 'ninthFront'
+          : stage.isReadingEighthBack
+            ? 'eighthBack'
+            : stage.isReadingEighthFront
+              ? 'eighthFront'
+              : stage.isReadingSeventhBack
+                ? 'seventhBack'
+                : stage.isReadingSeventhFront
+                  ? 'seventhFront'
+                  : stage.isReadingSixthBack
+                    ? 'sixthBack'
+                    : stage.isReadingSixthFront
+                      ? 'sixthFront'
+                      : stage.isReadingFifthBack
+                        ? 'fifthBack'
+                        : stage.isReadingFifthFront
+                          ? 'fifthFront'
+                          : stage.isReadingFourthLetter
+                            ? 'fourthLetter'
+                            : stage.isReadingFourthCover
+                              ? 'fourthCover'
+                              : stage.isReadingThirdBack
+                                ? 'thirdBack'
+                                : stage.isReadingThirdFront
+                                  ? 'thirdFront'
+                                  : stage.isReadingSecondBack
+                                    ? 'secondBack'
+                                    : stage.isReadingSecondFront
+                                      ? 'secondFront'
+                                      : stage.isReadingCover || stage.isReadingLetter
+                                        ? 'trikala'
+                                        : 'none';
 
       const prev = lastUiRef.current;
       if (prev.beat !== nextBeat) {
@@ -286,43 +343,55 @@ export default function AsciiBoxStage() {
       document.documentElement.scrollHeight - window.innerHeight
     );
     const current = window.scrollY / maxScroll;
-    let targetRatio = 0.085;
-    if (current >= 0.988) {
+    let targetRatio = 0.068;
+    if (current >= 0.992) {
       targetRatio = 0;
-    } else if (current >= 0.946) {
-      targetRatio = 0.996;
-    } else if (current >= 0.894) {
-      targetRatio = 0.961;
-    } else if (current >= 0.834) {
-      targetRatio = 0.904;
-    } else if (current >= 0.788) {
-      targetRatio = 0.844;
-    } else if (current >= 0.73) {
-      targetRatio = 0.797;
-    } else if (current >= 0.684) {
-      targetRatio = 0.74;
-    } else if (current >= 0.626) {
+    } else if (current >= 0.952) {
+      targetRatio = 0.998;
+    } else if (current >= 0.916) {
+      targetRatio = 0.975;
+    } else if (current >= 0.88) {
+      targetRatio = 0.935;
+    } else if (current >= 0.87) {
+      targetRatio = 0.9;
+    } else if (current >= 0.81) {
+      targetRatio = 0.878;
+    } else if (current >= 0.768) {
+      targetRatio = 0.817;
+    } else if (current >= 0.722) {
+      targetRatio = 0.775;
+    } else if (current >= 0.686) {
+      targetRatio = 0.729;
+    } else if (current >= 0.642) {
       targetRatio = 0.693;
-    } else if (current >= 0.58) {
-      targetRatio = 0.636;
-    } else if (current >= 0.498) {
-      targetRatio = 0.589;
-    } else if (current >= 0.45) {
-      targetRatio = 0.52;
-    } else if (current >= 0.392) {
-      targetRatio = 0.459;
+    } else if (current >= 0.606) {
+      targetRatio = 0.649;
+    } else if (current >= 0.562) {
+      targetRatio = 0.613;
+    } else if (current >= 0.526) {
+      targetRatio = 0.569;
+    } else if (current >= 0.482) {
+      targetRatio = 0.533;
+    } else if (current >= 0.446) {
+      targetRatio = 0.489;
+    } else if (current >= 0.382) {
+      targetRatio = 0.453;
     } else if (current >= 0.346) {
-      targetRatio = 0.402;
-    } else if (current >= 0.288) {
-      targetRatio = 0.355;
-    } else if (current >= 0.242) {
-      targetRatio = 0.298;
-    } else if (current >= 0.162) {
-      targetRatio = 0.251;
-    } else if (current >= 0.112) {
-      targetRatio = 0.164;
-    } else if (current >= 0.08) {
-      targetRatio = 0.121;
+      targetRatio = 0.415;
+    } else if (current >= 0.302) {
+      targetRatio = 0.353;
+    } else if (current >= 0.266) {
+      targetRatio = 0.309;
+    } else if (current >= 0.222) {
+      targetRatio = 0.273;
+    } else if (current >= 0.186) {
+      targetRatio = 0.229;
+    } else if (current >= 0.128) {
+      targetRatio = 0.193;
+    } else if (current >= 0.09) {
+      targetRatio = 0.151;
+    } else if (current >= 0.062) {
+      targetRatio = 0.097;
     }
     window.scrollTo({
       top: Math.round(targetRatio * maxScroll),
@@ -380,35 +449,43 @@ export default function AsciiBoxStage() {
         <canvas ref={canvasRef} className={styles.canvas} />
         {readingFocus !== 'none' && (
           <p className={styles.srOnly}>
-            {readingFocus === 'eighthBack'
-              ? LEG_BACK_DESCRIPTION
-              : readingFocus === 'eighthFront'
-                ? LEG_FRONT_DESCRIPTION
-                : readingFocus === 'seventhBack'
-                  ? DUSK_BACK_DESCRIPTION
-                  : readingFocus === 'seventhFront'
-                    ? DUSK_FRONT_DESCRIPTION
-                    : readingFocus === 'sixthBack'
-                      ? FACE_BACK_DESCRIPTION
-                      : readingFocus === 'sixthFront'
-                        ? FACE_FRONT_DESCRIPTION
-                        : readingFocus === 'fifthBack'
-                          ? THRESHOLD_BACK_DESCRIPTION
-                          : readingFocus === 'fifthFront'
-                            ? THRESHOLD_FRONT_DESCRIPTION
-                            : readingFocus === 'fourthLetter'
-                              ? DEVI_LETTER_DESCRIPTION
-                              : readingFocus === 'fourthCover'
-                                ? DEVI_COVER_DESCRIPTION
-                                : readingFocus === 'thirdBack'
-                                  ? FLUTE_BACK_DESCRIPTION
-                                  : readingFocus === 'thirdFront'
-                                    ? FLUTE_FRONT_DESCRIPTION
-                                    : readingFocus === 'secondBack'
-                                      ? TWO_POINTS_BACK_DESCRIPTION
-                                      : readingFocus === 'secondFront'
-                                        ? TWO_POINTS_FRONT_DESCRIPTION
-                                        : TRIKALA_ACCESSIBLE_TEXT}
+            {readingFocus === 'tenthLetter'
+              ? DARSHAN_LETTER_DESCRIPTION
+              : readingFocus === 'tenthCover'
+                ? DARSHAN_COVER_DESCRIPTION
+                : readingFocus === 'ninthBack'
+                  ? LOTUS_BACK_DESCRIPTION
+                  : readingFocus === 'ninthFront'
+                ? LOTUS_FRONT_DESCRIPTION
+                : readingFocus === 'eighthBack'
+                  ? LEG_BACK_DESCRIPTION
+                  : readingFocus === 'eighthFront'
+                    ? LEG_FRONT_DESCRIPTION
+                    : readingFocus === 'seventhBack'
+                      ? DUSK_BACK_DESCRIPTION
+                      : readingFocus === 'seventhFront'
+                        ? DUSK_FRONT_DESCRIPTION
+                        : readingFocus === 'sixthBack'
+                          ? FACE_BACK_DESCRIPTION
+                          : readingFocus === 'sixthFront'
+                            ? FACE_FRONT_DESCRIPTION
+                            : readingFocus === 'fifthBack'
+                              ? THRESHOLD_BACK_DESCRIPTION
+                              : readingFocus === 'fifthFront'
+                                ? THRESHOLD_FRONT_DESCRIPTION
+                                : readingFocus === 'fourthLetter'
+                                  ? DEVI_LETTER_DESCRIPTION
+                                  : readingFocus === 'fourthCover'
+                                    ? DEVI_COVER_DESCRIPTION
+                                    : readingFocus === 'thirdBack'
+                                      ? FLUTE_BACK_DESCRIPTION
+                                      : readingFocus === 'thirdFront'
+                                        ? FLUTE_FRONT_DESCRIPTION
+                                        : readingFocus === 'secondBack'
+                                          ? TWO_POINTS_BACK_DESCRIPTION
+                                          : readingFocus === 'secondFront'
+                                            ? TWO_POINTS_FRONT_DESCRIPTION
+                                            : TRIKALA_ACCESSIBLE_TEXT}
           </p>
         )}
         <p className={styles.hint} aria-hidden="true">

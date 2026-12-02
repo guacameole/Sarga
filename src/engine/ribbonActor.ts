@@ -45,6 +45,11 @@ export interface RibbonActor {
       exitYFrac: number;
       progress: number;
     };
+    darshanTryTarget?: {
+      cardGroup: THREE.Object3D;
+      lipAnchor: THREE.Object3D;
+      progress: number;
+    };
   }) => void;
   dispose: () => void;
 }
@@ -303,6 +308,18 @@ export function createRibbonActor(
     0.5
   );
 
+  // Reusable 6-station struggle curve: latches onto Darshan's top seal, pulls taut twice, and retreats defeated
+  const darshanCtrlPts: THREE.Vector3[] = Array.from(
+    { length: 6 },
+    () => new THREE.Vector3()
+  );
+  const darshanCurve = new THREE.CatmullRomCurve3(
+    darshanCtrlPts,
+    false,
+    'centripetal',
+    0.5
+  );
+
   const worldSpine: THREE.Vector3[] = Array.from(
     { length: SPINE_SEGMENTS + 1 },
     () => new THREE.Vector3()
@@ -318,6 +335,7 @@ export function createRibbonActor(
   let lastTurnId = '';
   let smoothDevi = 0;
   let smoothSarga = 0;
+  let smoothDarshanTry = 0;
 
   const anchorWorldPos = new THREE.Vector3();
   const anchorWorldQuat = new THREE.Quaternion();
@@ -479,6 +497,7 @@ export function createRibbonActor(
       turnTarget,
       deviUnrollTarget,
       sargaTarget,
+      darshanTryTarget,
     }) => {
       const targetUnwrap = stage.ribbonUnwrapProgress;
       smoothUnwrap =
@@ -526,6 +545,14 @@ export function createRibbonActor(
             ? 0
             : damp(smoothSarga, targetSarga, 7.5, dt);
 
+      const targetDarshanTry = darshanTryTarget ? darshanTryTarget.progress : 0;
+      smoothDarshanTry =
+        targetDarshanTry >= 0.9995 && smoothDarshanTry > 0.996
+          ? 1
+          : targetDarshanTry <= 0.0005 && smoothDarshanTry < 0.002
+            ? 0
+            : damp(smoothDarshanTry, targetDarshanTry, 9.0, dt);
+
       const boxRibbonActive = smoothUnwrap < 0.995;
       const unfoldGuideActive =
         !boxRibbonActive &&
@@ -547,14 +574,103 @@ export function createRibbonActor(
         Boolean(sargaTarget) &&
         smoothSarga > 0.002 &&
         smoothSarga < 0.996;
+      const darshanTryActive =
+        !boxRibbonActive &&
+        Boolean(darshanTryTarget) &&
+        smoothDarshanTry > 0.002 &&
+        smoothDarshanTry < 0.996;
 
       group.visible =
         boxRibbonActive ||
         unfoldGuideActive ||
         turnActive ||
         deviActive ||
-        sargaActive;
+        sargaActive ||
+        darshanTryActive;
       if (!group.visible) {
+        return;
+      }
+
+      if (darshanTryActive && darshanTryTarget) {
+        group.position.set(0, 0, 0);
+        group.quaternion.identity();
+
+        darshanTryTarget.cardGroup.getWorldPosition(deviCardPos);
+        darshanTryTarget.lipAnchor.getWorldPosition(lipWorldPos);
+
+        camera.getWorldDirection(camForward);
+        negCamForward.copy(camForward).negate();
+        camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+        camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+
+        const planeDist = Math.max(2.0, deviCardPos.distanceTo(camera.position));
+        const visH =
+          2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+        const visW = visH * camera.aspect;
+
+        const pull1 =
+          Math.sin(
+            smoothstep(clamp((smoothDarshanTry - 0.12) / 0.34, 0, 1)) * Math.PI
+          ) * 0.72;
+        const pull2 = Math.sin(
+          smoothstep(clamp((smoothDarshanTry - 0.46) / 0.38, 0, 1)) * Math.PI
+        );
+        const pullStretch = Math.max(pull1, pull2);
+        const jitter =
+          pullStretch > 0.1
+            ? Math.sin(elapsed * 36.0) * 0.018 * pullStretch
+            : 0;
+
+        darshanCtrlPts[0]
+          .copy(deviCardPos)
+          .addScaledVector(camRight, -visW * 0.9)
+          .addScaledVector(camUp, -visH * 0.18)
+          .addScaledVector(negCamForward, 0.22);
+        darshanCtrlPts[1]
+          .copy(lipWorldPos)
+          .addScaledVector(camRight, -0.44)
+          .addScaledVector(camUp, 0.14)
+          .addScaledVector(negCamForward, 0.18);
+        darshanCtrlPts[2]
+          .copy(lipWorldPos)
+          .addScaledVector(camUp, 0.015 + jitter)
+          .addScaledVector(negCamForward, 0.09);
+        darshanCtrlPts[3]
+          .copy(lipWorldPos)
+          .addScaledVector(camRight, 0.34 + pullStretch * 0.16)
+          .addScaledVector(camUp, 0.24 + pullStretch * 0.22 + jitter)
+          .addScaledVector(negCamForward, 0.15 + pullStretch * 0.18);
+        darshanCtrlPts[4]
+          .copy(deviCardPos)
+          .addScaledVector(camRight, visW * 0.46)
+          .addScaledVector(camUp, 0.24)
+          .addScaledVector(negCamForward, 0.22);
+        darshanCtrlPts[5]
+          .copy(deviCardPos)
+          .addScaledVector(camRight, visW * 0.96)
+          .addScaledVector(camUp, visH * 0.72)
+          .addScaledVector(negCamForward, 0.12);
+
+        darshanCurve.arcLengthDivisions = 200;
+        darshanCurve.updateArcLengths();
+
+        const approach = smoothstep(smoothDarshanTry / 0.18);
+        const exitFlow = smoothstep((smoothDarshanTry - 0.78) / 0.22);
+        const tugSurge = pullStretch * 0.08;
+
+        const headPos =
+          0.1 + 0.5 * approach + tugSurge + 0.72 * exitFlow;
+        const tailPos = clamp(headPos - 0.34, 0, 1);
+        const headClamped = clamp(headPos, 0.02, 1);
+
+        extrudeCameraStreamer(
+          darshanCurve,
+          tailPos,
+          headClamped,
+          smoothDarshanTry * 8.0 + elapsed * 4.5,
+          (u) => 0.068 * (1 - 0.24 * u),
+          true
+        );
         return;
       }
 

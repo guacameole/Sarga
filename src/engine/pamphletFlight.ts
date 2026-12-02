@@ -972,6 +972,136 @@ export function createMakeRoomMaterial(params: {
   };
 }
 
+export type LotusRipMaterialHandle = {
+  material: THREE.MeshStandardMaterial;
+  setRipProgress: (t: number) => void;
+};
+
+/**
+ * Fibrous torn-paper rip shader starting from the opening lotus bud at top,
+ * tearing smoothly downward along the slender stem seam and peeling left/right
+ * with crisp deckle cotton pulp edges to reveal the 7-line poem beneath.
+ */
+export function createLotusRipMaterial(params: {
+  frontMap: THREE.Texture;
+  backMap: THREE.Texture;
+  bumpMap: THREE.Texture;
+  emissiveIntensity?: number;
+}): LotusRipMaterialHandle {
+  const { frontMap, backMap, bumpMap, emissiveIntensity = 0.04 } = params;
+  const ripUniforms = {
+    uBackMap: { value: backMap },
+    uRipT: { value: 0 },
+  };
+
+  const material = new THREE.MeshStandardMaterial({
+    map: frontMap,
+    bumpMap,
+    bumpScale: 0.008,
+    emissive: '#ffffff',
+    emissiveMap: frontMap,
+    emissiveIntensity,
+    roughness: 0.9,
+    metalness: 0.0,
+    envMapIntensity: 0.18,
+  });
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uBackMap = ripUniforms.uBackMap;
+    shader.uniforms.uRipT = ripUniforms.uRipT;
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform sampler2D uBackMap;
+        uniform float uRipT;
+
+        void evalLotusRip(
+          vec2 uv,
+          float ripT,
+          out float revealBack,
+          out float pulpRim,
+          out float ripShadow,
+          out float bloomGlow
+        ) {
+          float activeMask = smoothstep( 0.002, 0.04, ripT ) * ( 1.0 - smoothstep( 0.90, 0.996, ripT ) );
+          float seamU = 0.47 + sin( uv.y * 5.2 + 0.4 ) * 0.035;
+          float jag = sin( uv.y * 54.0 ) * 0.009 + sin( uv.y * 126.0 + 1.3 ) * 0.0045;
+
+          float tearDrop = smoothstep( 0.0, 0.72, ripT );
+          float widePull = pow( smoothstep( 0.52, 1.0, ripT ), 1.35 ) * 0.62;
+          float tearTipY = 1.02 - 1.12 * tearDrop;
+
+          float openDelta = max( 0.0, uv.y - tearTipY );
+          float halfWidth = openDelta * 0.34 + widePull;
+          float distFromCenter = abs( uv.x - seamU ) + jag * activeMask;
+
+          float mask = step( 0.001, halfWidth ) * ( 1.0 - smoothstep( halfWidth - 0.014, halfWidth + 0.008, distFromCenter ) );
+          revealBack = clamp( mask + step( 0.996, ripT ), 0.0, 1.0 );
+          revealBack *= step( 0.002, ripT );
+
+          float edgeBand = exp( -pow( ( distFromCenter - halfWidth ) / 0.017, 2.0 ) );
+          pulpRim = edgeBand * step( 0.001, halfWidth ) * activeMask;
+
+          // Cast soft underside paper shadow onto newly exposed black cardstock near torn lip
+          float innerShadowDist = max( 0.0, halfWidth - distFromCenter );
+          ripShadow = mix( 0.56, 1.0, smoothstep( 0.0, 0.075, innerShadowDist ) );
+          ripShadow = mix( 1.0, ripShadow, activeMask );
+
+          // Subtle rose-gold lotus glow concentrated around the active descending rip tip
+          float tipDist = length( vec2( ( uv.x - seamU ) * 0.85, uv.y - clamp( tearTipY, 0.0, 1.0 ) ) );
+          bloomGlow = exp( -pow( tipDist / 0.14, 2.0 ) ) * activeMask;
+        }`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#ifdef USE_MAP
+          vec4 frontSample = texture2D( map, vMapUv );
+          vec4 backSample = texture2D( uBackMap, vMapUv );
+          float revealBack;
+          float pulpRim;
+          float ripShadow;
+          float bloomGlow;
+          evalLotusRip( vMapUv, uRipT, revealBack, pulpRim, ripShadow, bloomGlow );
+
+          vec4 shadedBack = backSample;
+          shadedBack.rgb *= ripShadow;
+          vec4 rippedColor = mix( frontSample, shadedBack, revealBack );
+          // Fuzzy ivory cotton-paper pulp rim along torn edges + faint lotus blush at rip point
+          rippedColor.rgb = mix( rippedColor.rgb, vec3( 0.97, 0.95, 0.91 ), clamp( pulpRim * 0.85, 0.0, 1.0 ) );
+          rippedColor.rgb += vec3( 0.86, 0.54, 0.62 ) * bloomGlow * 0.18;
+          diffuseColor *= rippedColor;
+        #endif`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#ifdef USE_MAP
+          #ifdef USE_EMISSIVEMAP
+            vec4 emFront = texture2D( map, vMapUv );
+            vec4 emBack = texture2D( uBackMap, vMapUv );
+            float emReveal;
+            float emRim;
+            float emShadow;
+            float emGlow;
+            evalLotusRip( vMapUv, uRipT, emReveal, emRim, emShadow, emGlow );
+            totalEmissiveRadiance *= mix( emFront.rgb, emBack.rgb * emShadow, emReveal );
+            totalEmissiveRadiance += vec3( 0.92, 0.82, 0.78 ) * emRim * 0.16;
+            totalEmissiveRadiance += vec3( 0.86, 0.52, 0.62 ) * emGlow * 0.12;
+          #endif
+        #endif`
+      );
+  };
+  material.customProgramCacheKey = () => 'lotus-paper-rip-v1';
+
+  return {
+    material,
+    setRipProgress: (t: number) => {
+      ripUniforms.uRipT.value = clamp(t, 0, 1);
+    },
+  };
+}
+
 /**
  * Shared handwritten line renderer used across keepsake letters so
  * La Belle Aurore maintains consistent delicate white-ink nib weight and proportions.

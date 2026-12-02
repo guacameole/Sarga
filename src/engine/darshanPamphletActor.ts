@@ -1,0 +1,750 @@
+import * as THREE from 'three';
+import { clamp, damp } from '@/lib/asciiRamp';
+import {
+  DARSHAN_COVER_SIZE,
+  DARSHAN_DIMENSIONS,
+  DARSHAN_LETTER_LINES,
+  DARSHAN_LETTER_SIZE,
+  DARSHAN_PALETTE,
+} from '@/lib/darshanPamphletData';
+import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { createSeededPrng } from '@/lib/trikalaPamphletData';
+import {
+  buildCardSlabGeometry,
+  paintCardBumpMap,
+  paintFittedHandwritingLine,
+} from './pamphletFlight';
+
+export const DARSHAN_SANCTUARY_CENTER = new THREE.Vector3(2.8, 3.8, -8.2);
+
+/**
+ * Computes Darshan's deterministic world-space flight position along the cosmic
+ * cubic Bezier arc from the kraft tray floor to its deep celestial sanctuary.
+ */
+export function computeDarshanFlightPoint(
+  journeyMix: number,
+  trayWorldPos: THREE.Vector3,
+  out: THREE.Vector3
+): THREE.Vector3 {
+  const u = clamp(journeyMix, 0, 1);
+  const inv = 1 - u;
+  const b0 = inv * inv * inv;
+  const b1 = 3 * inv * inv * u;
+  const b2 = 3 * inv * u * u;
+  const b3 = u * u * u;
+
+  const cx1 = trayWorldPos.x - 0.65;
+  const cy1 = trayWorldPos.y + 1.85;
+  const cz1 = trayWorldPos.z - 1.6;
+
+  const cx2 = DARSHAN_SANCTUARY_CENTER.x - 1.1;
+  const cy2 = DARSHAN_SANCTUARY_CENTER.y + 0.95;
+  const cz2 = DARSHAN_SANCTUARY_CENTER.z + 2.4;
+
+  return out.set(
+    trayWorldPos.x * b0 + cx1 * b1 + cx2 * b2 + DARSHAN_SANCTUARY_CENTER.x * b3,
+    trayWorldPos.y * b0 + cy1 * b1 + cy2 * b2 + DARSHAN_SANCTUARY_CENTER.y * b3,
+    trayWorldPos.z * b0 + cz1 * b1 + cz2 * b2 + DARSHAN_SANCTUARY_CENTER.z * b3
+  );
+}
+
+export interface DarshanPamphletActor {
+  trayRestAnchor: THREE.Group;
+  group: THREE.Group;
+  struggleLipAnchor: THREE.Object3D;
+  chakraCoreAnchor: THREE.Object3D;
+  setFonts: (fonts: { latin: string; deva: string; letter: string }) => void;
+  update: (params: {
+    dt: number;
+    elapsed: number;
+    stage: ScrollStageState;
+    camera: THREE.PerspectiveCamera;
+  }) => void;
+  dispose: () => void;
+}
+
+const COVER_W = DARSHAN_COVER_SIZE.w;
+const COVER_H = DARSHAN_COVER_SIZE.h;
+const LETTER_W = DARSHAN_LETTER_SIZE.w;
+const LETTER_H = DARSHAN_LETTER_SIZE.h;
+
+function smoothstep(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+function buildTornKraftPolygon(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  seed: number
+): Array<[number, number]> {
+  const rnd = createSeededPrng(seed);
+  const pts: Array<[number, number]> = [];
+  const topSteps = 34;
+  const sideSteps = 22;
+
+  for (let i = 0; i <= topSteps; i++) {
+    const u = i / topSteps;
+    const x = x0 + (x1 - x0) * u;
+    const wave = Math.sin(u * 14 + 0.6) * 8 + (rnd() - 0.5) * 14;
+    pts.push([x, y0 + wave]);
+  }
+  for (let i = 1; i <= sideSteps; i++) {
+    const u = i / sideSteps;
+    const y = y0 + (y1 - y0) * u;
+    const wave = (rnd() - 0.5) * 12;
+    pts.push([x1 + wave, y]);
+  }
+  for (let i = topSteps - 1; i >= 0; i--) {
+    const u = i / topSteps;
+    const x = x0 + (x1 - x0) * u;
+    const wave = Math.cos(u * 11 + 1.2) * 9 + (rnd() - 0.5) * 15;
+    pts.push([x, y1 + wave]);
+  }
+  for (let i = sideSteps - 1; i >= 1; i--) {
+    const u = i / sideSteps;
+    const y = y0 + (y1 - y0) * u;
+    const wave = (rnd() - 0.5) * 12;
+    pts.push([x0 + wave, y]);
+  }
+  return pts;
+}
+
+function tracePoly(
+  ctx: CanvasRenderingContext2D,
+  pts: ReadonlyArray<readonly [number, number]>
+): void {
+  ctx.beginPath();
+  pts.forEach(([x, y], idx) => {
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+}
+
+/**
+ * Paints the sealed charcoal-black outer booklet cover holding a torn warm brown kraft
+ * badge inscribed "Darshan / दर्शन" in crisp white calligraphy matching the physical artifact.
+ */
+function paintCoverCanvas(
+  ctx: CanvasRenderingContext2D,
+  fonts: { latin: string; deva: string; letter: string }
+): void {
+  const rnd = createSeededPrng(9217);
+
+  ctx.clearRect(0, 0, COVER_W, COVER_H);
+
+  // Dark matte cardstock base
+  const cardGrad = ctx.createLinearGradient(0, 0, COVER_W, COVER_H);
+  cardGrad.addColorStop(0, DARSHAN_PALETTE.card[0]);
+  cardGrad.addColorStop(1, DARSHAN_PALETTE.card[1]);
+  ctx.fillStyle = cardGrad;
+  ctx.fillRect(0, 0, COVER_W, COVER_H);
+
+  // Fine horizontal & center hairline score marks visible on black folder cover
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, COVER_H * 0.5);
+  ctx.lineTo(COVER_W, COVER_H * 0.5);
+  ctx.moveTo(COVER_W * 0.58, 0);
+  ctx.lineTo(COVER_W * 0.58, COVER_H);
+  ctx.stroke();
+
+  // Subtle card edge rim highlight
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(1.5, 1.5, COVER_W - 3, COVER_H - 3);
+
+  // Torn brown kraft rectangular patch
+  const kx0 = Math.round(COVER_W * 0.1);
+  const kx1 = Math.round(COVER_W * 0.9);
+  const ky0 = Math.round(COVER_H * 0.14);
+  const ky1 = Math.round(COVER_H * 0.86);
+  const poly = buildTornKraftPolygon(kx0, ky0, kx1, ky1, 4401);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetX = 2;
+  ctx.shadowOffsetY = 5;
+  const kraftGrad = ctx.createLinearGradient(kx0, ky0, kx1, ky1);
+  kraftGrad.addColorStop(0, DARSHAN_PALETTE.kraft[0]);
+  kraftGrad.addColorStop(1, DARSHAN_PALETTE.kraft[1]);
+  ctx.fillStyle = kraftGrad;
+  tracePoly(ctx, poly);
+  ctx.fill();
+  ctx.restore();
+
+  // Clip inside kraft patch for organic fibers & deckled white cotton tear edge
+  ctx.save();
+  tracePoly(ctx, poly);
+  ctx.clip();
+  const kw = kx1 - kx0;
+  const kh = ky1 - ky0;
+  for (let i = 0; i < Math.round(kw * kh * 0.0028); i++) {
+    ctx.fillStyle = `rgba(74, 58, 38, ${rnd() * 0.24})`;
+    ctx.fillRect(
+      kx0 + rnd() * kw,
+      ky0 + rnd() * kh,
+      1 + rnd() * 1.6,
+      1 + rnd() * 1.6
+    );
+  }
+  ctx.lineWidth = 1;
+  for (let i = 0; i < Math.round(kw * kh * 0.00045); i++) {
+    const ax = kx0 + rnd() * kw;
+    const ay = ky0 + rnd() * kh;
+    const len = 4 + rnd() * 9;
+    const ang = rnd() * Math.PI * 2;
+    ctx.strokeStyle = `rgba(232, 220, 198, ${0.14 + rnd() * 0.22})`;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + Math.cos(ang) * len, ay + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  ctx.lineJoin = 'round';
+  tracePoly(ctx, poly);
+  ctx.strokeStyle = 'rgba(236, 222, 198, 0.52)';
+  ctx.lineWidth = 9;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(116, 98, 76, 0.34)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  // White ink calligraphy: "Darshan" with trailing flourish + "दर्शन" below right
+  ctx.save();
+  ctx.fillStyle = DARSHAN_PALETTE.coverInk;
+  ctx.strokeStyle = DARSHAN_PALETTE.coverInk;
+  ctx.shadowColor = 'rgba(255, 255, 255, 0.32)';
+  ctx.shadowBlur = 2.6;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  const titleX = COVER_W * 0.49;
+  const titleY = COVER_H * 0.54;
+  ctx.font = `176px ${fonts.latin}`;
+  ctx.fillText('Darshan', titleX, titleY);
+
+  // Subtle trailing tail sweep rising right past 'n' like the physical card
+  ctx.lineWidth = 2.8;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(COVER_W * 0.615, COVER_H * 0.532);
+  ctx.quadraticCurveTo(
+    COVER_W * 0.72,
+    COVER_H * 0.502,
+    COVER_W * 0.815,
+    COVER_H * 0.456
+  );
+  ctx.stroke();
+
+  // Devanagari "दर्शन" nestled cleanly below "shan"
+  ctx.textAlign = 'left';
+  ctx.font = `44px ${fonts.deva}`;
+  ctx.fillStyle = 'rgba(251, 250, 246, 0.92)';
+  ctx.fillText('दर्शन', COVER_W * 0.545, COVER_H * 0.628);
+  ctx.restore();
+}
+
+/**
+ * Paints the unfolded 4-panel charcoal gridded sheet holding all 34 handwritten
+ * La Belle Aurore white-ink lines from the physical Darshan keepsake.
+ */
+function paintLetterCanvas(
+  ctx: CanvasRenderingContext2D,
+  letterFontFamily: string
+): void {
+  const rnd = createSeededPrng(9271);
+
+  const bgGrad = ctx.createLinearGradient(0, 0, LETTER_W, LETTER_H);
+  bgGrad.addColorStop(0, DARSHAN_PALETTE.letterPaper[0]);
+  bgGrad.addColorStop(1, DARSHAN_PALETTE.letterPaper[1]);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, LETTER_W, LETTER_H);
+
+  // Subtle matte paper micro-grain
+  for (let i = 0; i < 4200; i++) {
+    const lum = 18 + Math.floor(rnd() * 24);
+    ctx.fillStyle = `rgba(${lum}, ${lum}, ${lum + 2}, 0.24)`;
+    ctx.fillRect(rnd() * LETTER_W, rnd() * LETTER_H, 1.5, 1.5);
+  }
+
+  // Hand-ruled square grid across the 4 vertical accordion panels
+  const cellW = LETTER_W / 15.2;
+  const cellH = LETTER_H / 38.5;
+  ctx.save();
+  ctx.strokeStyle = DARSHAN_PALETTE.gridStroke;
+  ctx.lineWidth = 1.45;
+  for (let gx = 16; gx < LETTER_W - 8; gx += cellW) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx + 10, LETTER_H);
+    ctx.stroke();
+  }
+  for (let gy = 26; gy < LETTER_H - 12; gy += cellH) {
+    ctx.beginPath();
+    ctx.moveTo(0, gy);
+    ctx.lineTo(LETTER_W, gy - 6);
+    ctx.stroke();
+  }
+
+  // Three authentic inward accordion fold creases at 25%, 50%, 75%
+  for (const frac of [0.25, 0.5, 0.75] as const) {
+    const fy = LETTER_H * frac;
+    ctx.beginPath();
+    ctx.moveTo(0, fy);
+    ctx.lineTo(LETTER_W, fy);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.52)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, fy + 3.5);
+    ctx.lineTo(LETTER_W, fy + 3.5);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.13)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // All 34 white gel-ink lines in slender La Belle Aurore
+  ctx.save();
+  ctx.fillStyle = DARSHAN_PALETTE.ink;
+  ctx.strokeStyle = DARSHAN_PALETTE.ink;
+  ctx.shadowColor = 'rgba(255, 255, 255, 0.34)';
+  ctx.shadowBlur = 2.6;
+  ctx.textBaseline = 'alphabetic';
+
+  const topY = 98;
+  const bottomY = LETTER_H - 64;
+  const stepY = (bottomY - topY) / (DARSHAN_LETTER_LINES.length - 1);
+  const fontSize = Math.round(stepY * 0.86);
+
+  DARSHAN_LETTER_LINES.forEach((line, idx) => {
+    const y = topY + idx * stepY;
+    const isShort = line.length < 18;
+    const xEnd = isShort ? LETTER_W * 0.44 : LETTER_W - 58;
+    paintFittedHandwritingLine({
+      ctx,
+      text: line,
+      x0: 56,
+      x1: xEnd,
+      y,
+      size: fontSize,
+      fontFamily: letterFontFamily,
+      strokeWeight: 0.78,
+      minScale: 0.52,
+      maxScale: 1.24,
+    });
+  });
+
+  ctx.restore();
+}
+
+/**
+ * Tenth & final keepsake ("Darshan / दर्शन"):
+ * Sealed 4-panel accordion booklet that soars from the deepest floor of the kraft box
+ * into a distant cosmic starlight sanctuary (camera travelling beside it), resists two
+ * strenuous pulls from the crimson satin ribbon, and is burst cleanly open in golden light
+ * by the sudden descent of a radiant sacred Chakra — revealing the final 34-line Promise.
+ */
+export function createDarshanPamphletActor(initialFonts: {
+  latin: string;
+  deva: string;
+  letter: string;
+}): DarshanPamphletActor {
+  let activeFonts = initialFonts;
+  let disposed = false;
+
+  const coverCanvas = document.createElement('canvas');
+  coverCanvas.width = COVER_W;
+  coverCanvas.height = COVER_H;
+  const coverCtx = coverCanvas.getContext('2d');
+  if (coverCtx) {
+    paintCoverCanvas(coverCtx, activeFonts);
+  }
+
+  const letterCanvas = document.createElement('canvas');
+  letterCanvas.width = LETTER_W;
+  letterCanvas.height = LETTER_H;
+  const letterCtx = letterCanvas.getContext('2d');
+  if (letterCtx) {
+    paintLetterCanvas(letterCtx, activeFonts.letter);
+  }
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = 512;
+  bumpCanvas.height = 512;
+  const bumpCtx = bumpCanvas.getContext('2d');
+  if (bumpCtx) {
+    paintCardBumpMap(bumpCtx, 512, 9913);
+  }
+
+  const coverMap = new THREE.CanvasTexture(coverCanvas);
+  coverMap.wrapS = THREE.ClampToEdgeWrapping;
+  coverMap.wrapT = THREE.ClampToEdgeWrapping;
+  coverMap.colorSpace = THREE.SRGBColorSpace;
+  coverMap.anisotropy = 8;
+
+  const letterMap = new THREE.CanvasTexture(letterCanvas);
+  letterMap.wrapS = THREE.ClampToEdgeWrapping;
+  letterMap.wrapT = THREE.ClampToEdgeWrapping;
+  letterMap.colorSpace = THREE.SRGBColorSpace;
+  letterMap.anisotropy = 8;
+
+  const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+  bumpMap.wrapS = THREE.RepeatWrapping;
+  bumpMap.wrapT = THREE.RepeatWrapping;
+
+  const coverMat = new THREE.MeshStandardMaterial({
+    map: coverMap,
+    bumpMap,
+    bumpScale: 0.009,
+    emissive: '#ffffff',
+    emissiveMap: coverMap,
+    emissiveIntensity: 0.14,
+    roughness: 0.86,
+    metalness: 0.0,
+    envMapIntensity: 0.25,
+  });
+
+  const letterMat = new THREE.MeshStandardMaterial({
+    map: letterMap,
+    bumpMap,
+    bumpScale: 0.008,
+    emissive: '#ffffff',
+    emissiveMap: letterMap,
+    emissiveIntensity: 0.18,
+    roughness: 0.88,
+    metalness: 0.0,
+    envMapIntensity: 0.22,
+  });
+
+  const backDarkMat = new THREE.MeshStandardMaterial({
+    color: '#19191b',
+    bumpMap,
+    bumpScale: 0.008,
+    emissive: '#1d1c22',
+    emissiveIntensity: 0.1,
+    roughness: 0.9,
+    metalness: 0.0,
+  });
+
+  const { width, panelDepth: pH, unfoldedDepth, thickness: T } =
+    DARSHAN_DIMENSIONS;
+
+  // Panel 0 (Top quarter v in [0.75, 1]) folds +PI inward onto Panel 1
+  const panel0Geo = buildCardSlabGeometry({
+    width,
+    thickness: T,
+    zStart: -pH,
+    zEnd: 0,
+    yOffset: -T,
+    cornerRadius: 0.003,
+    roundTopCorners: true,
+    roundBottomCorners: false,
+    topUv: (px, pz) => [
+      clamp(px / width + 0.5, 0, 1),
+      clamp(0.75 + 0.25 * (-pz / pH), 0.75, 1),
+    ],
+    bottomUv: () => [0.5, 0.5],
+  });
+
+  // Panel 1 (Stationary anchor base: v in [0.50, 0.75])
+  const panel1Geo = buildCardSlabGeometry({
+    width,
+    thickness: T,
+    zStart: -pH * 0.5,
+    zEnd: pH * 0.5,
+    yOffset: -T,
+    cornerRadius: 0,
+    roundTopCorners: false,
+    roundBottomCorners: false,
+    topUv: (px, pz) => [
+      clamp(px / width + 0.5, 0, 1),
+      clamp(0.75 - 0.25 * ((pz + pH * 0.5) / pH), 0.5, 0.75),
+    ],
+    bottomUv: () => [0.5, 0.5],
+  });
+
+  // Panel 2 (Outer sealed cover panel: v in [0.25, 0.50] inside; "Darshan / दर्शन" on bottom)
+  const panel2Geo = buildCardSlabGeometry({
+    width,
+    thickness: T,
+    zStart: 0,
+    zEnd: pH,
+    yOffset: -T,
+    cornerRadius: 0,
+    roundTopCorners: false,
+    roundBottomCorners: false,
+    topUv: (px, pz) => [
+      clamp(px / width + 0.5, 0, 1),
+      clamp(0.5 - 0.25 * (pz / pH), 0.25, 0.5),
+    ],
+    bottomUv: (px, pz) => [
+      clamp(px / width + 0.5, 0, 1),
+      clamp(pz / pH, 0, 1),
+    ],
+  });
+
+  // Panel 3 (Bottom quarter v in [0, 0.25]) folds -PI inward inside Panel 2
+  const panel3Geo = buildCardSlabGeometry({
+    width,
+    thickness: T,
+    zStart: 0,
+    zEnd: pH,
+    yOffset: -T,
+    cornerRadius: 0.003,
+    roundTopCorners: false,
+    roundBottomCorners: true,
+    topUv: (px, pz) => [
+      clamp(px / width + 0.5, 0, 1),
+      clamp(0.25 - 0.25 * (pz / pH), 0, 0.25),
+    ],
+    bottomUv: () => [0.5, 0.5],
+  });
+
+  const panel1Mesh = new THREE.Mesh(panel1Geo, [
+    letterMat,
+    backDarkMat,
+    backDarkMat,
+  ]);
+  const panel0Mesh = new THREE.Mesh(panel0Geo, [
+    letterMat,
+    backDarkMat,
+    backDarkMat,
+  ]);
+  const panel2Mesh = new THREE.Mesh(panel2Geo, [
+    letterMat,
+    coverMat,
+    backDarkMat,
+  ]);
+  const panel3Mesh = new THREE.Mesh(panel3Geo, [
+    letterMat,
+    backDarkMat,
+    backDarkMat,
+  ]);
+
+  [panel0Mesh, panel1Mesh, panel2Mesh, panel3Mesh].forEach((m, idx) => {
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.renderOrder = 6 + idx;
+  });
+
+  const topFlapHinge = new THREE.Group();
+  topFlapHinge.position.set(0, T * 1.15, -pH * 0.5);
+  topFlapHinge.rotation.x = Math.PI;
+  topFlapHinge.add(panel0Mesh);
+
+  const lowerMidHinge = new THREE.Group();
+  lowerMidHinge.position.set(0, T * 4.5, pH * 0.5);
+  lowerMidHinge.rotation.x = -Math.PI;
+  lowerMidHinge.add(panel2Mesh);
+
+  // Sealing lip target on Panel 2 outer top rim where the crimson ribbon pulls & struggles
+  const struggleLipAnchor = new THREE.Object3D();
+  struggleLipAnchor.position.set(0.18, -T * 0.5, pH * 0.92);
+  lowerMidHinge.add(struggleLipAnchor);
+
+  const bottomTipHinge = new THREE.Group();
+  bottomTipHinge.position.set(0, T * 1.15, pH);
+  bottomTipHinge.rotation.x = -Math.PI;
+  bottomTipHinge.add(panel3Mesh);
+  lowerMidHinge.add(bottomTipHinge);
+
+  const chakraCoreAnchor = new THREE.Object3D();
+  chakraCoreAnchor.position.set(0, 0.04, 0);
+
+  const foldOffsetGroup = new THREE.Group();
+  foldOffsetGroup.add(panel1Mesh);
+  foldOffsetGroup.add(topFlapHinge);
+  foldOffsetGroup.add(lowerMidHinge);
+  foldOffsetGroup.add(chakraCoreAnchor);
+
+  const rootGroup = new THREE.Group();
+  rootGroup.add(foldOffsetGroup);
+
+  // Seated on the very floor of the brown kraft tray beneath Lotus
+  const trayRestAnchor = new THREE.Group();
+  trayRestAnchor.position.set(0.0, 0.003, 0.002);
+  trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.012, 0.0));
+
+  const trayWorldPos = new THREE.Vector3();
+  const trayWorldQuat = new THREE.Quaternion();
+  const flightPos = new THREE.Vector3();
+  const camForward = new THREE.Vector3();
+  const camUp = new THREE.Vector3();
+  const faceCamOffset = new THREE.Quaternion().setFromEuler(
+    new THREE.Euler(Math.PI * 0.5, 0, 0)
+  );
+  const targetQuat = new THREE.Quaternion();
+  const wobbleEuler = new THREE.Euler();
+  const wobbleQuat = new THREE.Quaternion();
+
+  let smoothJourney = 0;
+  let smoothTry = 0;
+  let smoothChakra = 0;
+  let smoothPan = 0;
+  let smoothSettle = 0;
+
+  return {
+    trayRestAnchor,
+    group: rootGroup,
+    struggleLipAnchor,
+    chakraCoreAnchor,
+    setFonts: (fonts) => {
+      if (disposed) return;
+      activeFonts = fonts;
+      if (coverCtx) {
+        paintCoverCanvas(coverCtx, activeFonts);
+        coverMap.needsUpdate = true;
+      }
+      if (letterCtx) {
+        paintLetterCanvas(letterCtx, activeFonts.letter);
+        letterMap.needsUpdate = true;
+      }
+    },
+    update: ({ dt, elapsed, stage, camera }) => {
+      smoothJourney = damp(
+        smoothJourney,
+        stage.tenthCardJourneyProgress,
+        7.5,
+        dt
+      );
+      smoothTry = damp(smoothTry, stage.tenthRibbonTryProgress, 10.0, dt);
+      smoothChakra = damp(smoothChakra, stage.tenthChakraProgress, 8.2, dt);
+      smoothPan = damp(smoothPan, stage.tenthReadPanProgress, 6.8, dt);
+      smoothSettle = damp(
+        smoothSettle,
+        stage.tenthFinaleSettleProgress,
+        6.0,
+        dt
+      );
+
+      // 1. Two visible ribbon tug struggles before Chakra unlocks the seal
+      // Pull 1: peaks ~0.30 rad (~17 deg) around try=0.28, slips back near 0.44
+      // Pull 2: strains harder ~0.41 rad (~23.5 deg) around try=0.64, snaps firmly shut at 0.84
+      const pull1 =
+        Math.sin(smoothstep(clamp((smoothTry - 0.12) / 0.34, 0, 1)) * Math.PI) *
+        0.3;
+      const pull2 =
+        Math.sin(smoothstep(clamp((smoothTry - 0.46) / 0.38, 0, 1)) * Math.PI) *
+        0.41;
+      const struggleForce = Math.max(pull1, pull2);
+      const tremor =
+        struggleForce > 0.04 ? Math.sin(elapsed * 34.0) * 0.02 * struggleForce : 0;
+      const tryCrackAngle = (struggleForce + tremor) * (1 - smoothChakra);
+
+      // 2. Sudden golden Chakra burst unlocks all 4 panels cleanly open during chakraProgress [0.38 .. 0.72]
+      const openMid = smoothstep(clamp((smoothChakra - 0.38) / 0.28, 0, 1));
+      const openGates = smoothstep(clamp((smoothChakra - 0.44) / 0.3, 0, 1));
+
+      lowerMidHinge.rotation.x = -Math.PI * (1 - openMid) + tryCrackAngle;
+      lowerMidHinge.position.y = T * 4.5 * (1 - openMid);
+
+      topFlapHinge.rotation.x = Math.PI * (1 - openGates);
+      topFlapHinge.position.y = T * 1.15 * (1 - openGates);
+
+      bottomTipHinge.rotation.x = -Math.PI * (1 - openGates);
+      bottomTipHinge.position.y = T * 1.15 * (1 - openGates);
+
+      foldOffsetGroup.position.z = -0.5 * pH * openMid;
+
+      // 3. World position: rests in kraft tray floor -> soars along ascending starlight arc -> sanctuary center
+      trayRestAnchor.getWorldPosition(trayWorldPos);
+      trayRestAnchor.getWorldQuaternion(trayWorldQuat);
+
+      camera.getWorldDirection(camForward);
+      camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+
+      computeDarshanFlightPoint(smoothJourney, trayWorldPos, flightPos);
+
+      // Fit scale comfortably inside sanctuary viewport & support vertical read panning across 34 lines
+      const distToSanctuaryCam = Math.max(
+        2.0,
+        camera.position.distanceTo(DARSHAN_SANCTUARY_CENTER)
+      );
+      const visH =
+        2 *
+        distToSanctuaryCam *
+        Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
+      const visW = visH * camera.aspect;
+
+      const avgOpen = openMid * 0.45 + openGates * 0.55;
+      const foldedScale = Math.min((visW * 0.78) / width, (visH * 0.72) / pH);
+      const readWindowScale = Math.min(
+        (visW * 0.88) / width,
+        (visH * 0.9) / 1.88
+      );
+      const fullFinaleScale = Math.min(
+        (visW * 0.82) / width,
+        (visH * 0.84) / unfoldedDepth
+      );
+
+      const readingOrFullScale = THREE.MathUtils.lerp(
+        readWindowScale,
+        fullFinaleScale,
+        smoothSettle
+      );
+      const targetSanctuaryScale = THREE.MathUtils.lerp(
+        foldedScale,
+        readingOrFullScale,
+        avgOpen
+      );
+      const finalScale = THREE.MathUtils.lerp(
+        1.0,
+        targetSanctuaryScale,
+        smoothstep(clamp((smoothJourney - 0.18) / 0.82, 0, 1))
+      );
+
+      // Vertical pan across the tall unfolded scroll, then re-center cleanly at final showcase pullback
+      const unfoldedWorldH = unfoldedDepth * finalScale;
+      const maxPanShift = Math.max(0, 0.5 * unfoldedWorldH - visH * 0.44);
+      const panOffsetUp =
+        -maxPanShift *
+        (1 - 2 * smoothPan) *
+        avgOpen *
+        smoothJourney *
+        (1 - smoothSettle);
+
+      const gentleFloat =
+        Math.sin(elapsed * 1.15) * 0.025 * smoothJourney * (1 - avgOpen * 0.6);
+
+      rootGroup.position
+        .copy(flightPos)
+        .addScaledVector(camUp, panOffsetUp + gentleFloat);
+      rootGroup.scale.setScalar(finalScale);
+
+      // Orientation: rests flat -> banks heroically during space flight -> faces camera squarely
+      const orientMix = smoothstep(clamp((smoothJourney - 0.22) / 0.65, 0, 1));
+      const flightBank = Math.sin(smoothJourney * Math.PI);
+      const shakeRoll = -tremor * 0.35;
+      wobbleEuler.set(
+        flightBank * -0.18,
+        flightBank * 0.24,
+        flightBank * -0.16 + shakeRoll
+      );
+      wobbleQuat.setFromEuler(wobbleEuler);
+      targetQuat.copy(camera.quaternion).multiply(faceCamOffset).multiply(wobbleQuat);
+      rootGroup.quaternion.slerpQuaternions(trayWorldQuat, targetQuat, orientMix);
+    },
+    dispose: () => {
+      disposed = true;
+      panel0Geo.dispose();
+      panel1Geo.dispose();
+      panel2Geo.dispose();
+      panel3Geo.dispose();
+      coverMat.dispose();
+      letterMat.dispose();
+      backDarkMat.dispose();
+      coverMap.dispose();
+      letterMap.dispose();
+      bumpMap.dispose();
+    },
+  };
+}

@@ -196,12 +196,22 @@ const MOOD_THRESHOLD = new THREE.Color('#7a1c2e');
 const MOOD_FACE = new THREE.Color('#3c4f8a');
 const MOOD_DUSK = new THREE.Color('#a44820');
 const MOOD_LEG = new THREE.Color('#2b468c');
+const MOOD_LOTUS = new THREE.Color('#8c4260');
+const MOOD_DARSHAN = new THREE.Color('#c89238');
 const GOLD_OUTER = new THREE.Color('#f0c878');
 const GOLD_INNER = new THREE.Color('#f6d796');
 
 function resolveMoodColor(stage: ScrollStageState, targetOut: THREE.Color): void {
+  if (stage.ninthCardFlyOffProgress > 0.4 || stage.tenthCardJourneyProgress > 0.02) {
+    targetOut.copy(MOOD_DARSHAN);
+    return;
+  }
   if (stage.isFlownOff) {
     targetOut.copy(MOOD_DEFAULT);
+    return;
+  }
+  if (stage.eighthCardFlyOffProgress > 0.4 || stage.ninthCardLiftProgress > 0.05) {
+    targetOut.copy(MOOD_LOTUS);
     return;
   }
   if (stage.seventhCardFlyOffProgress > 0.4 || stage.eighthCardLiftProgress > 0.05) {
@@ -348,6 +358,9 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
 
   const currentMood = MOOD_DEFAULT.clone();
   const targetMood = MOOD_DEFAULT.clone();
+  const originVec = new THREE.Vector3(0, 0, 0);
+  const backdropTarget = new THREE.Vector3();
+  const camForward = new THREE.Vector3();
 
   return {
     group,
@@ -361,6 +374,18 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
       motionScale,
     }) => {
       const tDelta = clamp(dt, 0, 0.05);
+
+      // Track camera view plane smoothly during Darshan's deep-space camera journey
+      const journeyMix = clamp(stage.tenthCardJourneyProgress, 0, 1);
+      if (journeyMix > 0.002) {
+        camera.getWorldDirection(camForward);
+        backdropTarget.copy(camera.position).addScaledVector(camForward, 3.8);
+        group.position.lerpVectors(originVec, backdropTarget, journeyMix);
+        group.quaternion.identity().slerp(camera.quaternion, journeyMix);
+      } else {
+        group.position.set(0, 0, 0);
+        group.quaternion.identity();
+      }
 
       // Keep entire celestial plane centered directly behind camera optical axis at depth 0 origin
       const aspectScale = camera.aspect < 0.85 ? 1.15 : 1.0;
@@ -386,13 +411,23 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
       outerMandalaMesh.rotation.z = elapsed * 0.024 * motionScale;
       outerMandalaMesh.scale.setScalar(breath * aspectScale);
       outerMandalaMat.color.copy(currentMood).lerp(GOLD_OUTER, 0.72);
-      outerMandalaMat.opacity = clamp(0.12 * openLift * readDuck, 0.025, 0.22);
+      // Hide static backdrop mandalas once Darshan's living Chakra halo takes over behind the finale letter
+      const chakraTakeover = clamp(stage.tenthChakraProgress * 1.4, 0, 1);
+      outerMandalaMat.opacity = clamp(
+        0.12 * openLift * readDuck * (1 - chakraTakeover * 0.85),
+        0.015,
+        0.22
+      );
 
       innerLotusMesh.position.set(px * 0.55, 0.18 + py * 0.55, -5.65);
       innerLotusMesh.rotation.z = -elapsed * 0.036 * motionScale;
       innerLotusMesh.scale.setScalar((2 - breath) * aspectScale);
       innerLotusMat.color.copy(currentMood).lerp(GOLD_INNER, 0.78);
-      innerLotusMat.opacity = clamp(0.14 * openLift * readDuck, 0.03, 0.25);
+      innerLotusMat.opacity = clamp(
+        0.14 * openLift * readDuck * (1 - chakraTakeover * 0.85),
+        0.015,
+        0.25
+      );
 
       // Twinkle starlight vertices softly & orbit at glacial pace
       for (let i = 0; i < STAR_COUNT; i++) {

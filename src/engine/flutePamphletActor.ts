@@ -564,9 +564,9 @@ export function createFlutePamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(cardMesh);
 
-  // Nested strictly above Devi (top at 0.0542) and beneath Two Points (bottom at 0.0665)
+  // Nested strictly above Devi and beneath Two Points
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.061, 0.0);
+  trayRestAnchor.position.set(0.0, 0.064, 0.0);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, -0.025, 0.0));
 
   const flightRig = createPamphletFlightRig({
