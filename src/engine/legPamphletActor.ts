@@ -308,9 +308,9 @@ export function createLegPamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(cardMesh);
 
-  // Seated cleanly above Lotus (top 0.0075) and beneath Dusk (bottom 0.0155)
+  // Seated cleanly above Lotus (#9, top ~0.0475) and beneath Dusk (#7, bottom ~0.0585)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.0115, 0.006);
+  trayRestAnchor.position.set(0.0, 0.053, 0.006);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.02, 0.0));
 
   const flightRig = createPamphletFlightRig({

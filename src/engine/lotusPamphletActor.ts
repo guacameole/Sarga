@@ -307,9 +307,9 @@ export function createLotusPamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(cardMesh);
 
-  // Seated cleanly at the very floor of the kraft box beneath Leg (bottom 0.008)
+  // Seated cleanly above folded Darshan (#10, top ~0.03825) and beneath Leg (#8, bottom ~0.0495)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.004, -0.004);
+  trayRestAnchor.position.set(0.0, 0.044, -0.004);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, -0.015, 0.0));
 
   const flightRig = createPamphletFlightRig({

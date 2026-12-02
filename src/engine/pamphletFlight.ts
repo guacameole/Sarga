@@ -68,6 +68,33 @@ const DEFAULT_FLY_OFF: PamphletFlyOffSpec = {
   exitYaw: -0.34,
 };
 
+export function installFoldedTextRevealMask(
+  material: THREE.MeshStandardMaterial
+): { setReveal: (t: number) => void } {
+  const revealUniform = { value: 0 };
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTextReveal = revealUniform;
+    shader.fragmentShader =
+      `uniform float uTextReveal;\n${shader.fragmentShader}`
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
+          diffuseColor.rgb = mix(vec3(0.086, 0.086, 0.094), diffuseColor.rgb, uTextReveal);`
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          totalEmissiveRadiance *= uTextReveal;`
+        );
+  };
+  material.customProgramCacheKey = () => 'pamphlet-folded-text-reveal-v1';
+  return {
+    setReveal: (t: number) => {
+      revealUniform.value = clamp(t, 0, 1);
+    },
+  };
+}
+
 /**
  * Shared Anime.js lift, dynamic folded->unfolded scale fit, camera-facing alignment,
  * and fly-off choreography.

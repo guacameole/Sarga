@@ -391,9 +391,9 @@ export function createTwoPointsPamphletActor(
   rootGroup.add(cardMesh);
   rootGroup.add(turnAnchor);
 
-  // Nested strictly above Flute and beneath Trikala
+  // Nested strictly above Flute (#3, top ~0.13425) and beneath Trikala (#1, bottom ~0.1475)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.073, -0.01);
+  trayRestAnchor.position.set(0.0, 0.141, -0.01);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.045, 0.0));
 
   const flightRig = createPamphletFlightRig({

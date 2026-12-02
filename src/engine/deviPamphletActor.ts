@@ -21,6 +21,7 @@ import type { TrikalaFonts } from './trikalaPamphletActor';
 import {
   buildCardSlabGeometry,
   createPamphletFlightRig,
+  installFoldedTextRevealMask,
   paintCardBumpMap,
   paintFittedHandwritingLine,
 } from './pamphletFlight';
@@ -457,6 +458,7 @@ export function createDeviPamphletActor(
     metalness: 0.0,
     envMapIntensity: 0.18,
   });
+  const innerTextMask = installFoldedTextRevealMask(letterMat);
 
   const backDarkMat = new THREE.MeshStandardMaterial({
     color: '#18181a',
@@ -563,7 +565,7 @@ export function createDeviPamphletActor(
     backDarkMat,
   ]);
 
-  [panel0Mesh, panel1Mesh, panel2Mesh, panel3Mesh].forEach((m, idx) => {
+  [panel1Mesh, panel0Mesh, panel3Mesh, panel2Mesh].forEach((m, idx) => {
     m.castShadow = true;
     m.receiveShadow = true;
     m.renderOrder = 6 + idx;
@@ -664,9 +666,9 @@ export function createDeviPamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(foldOffsetGroup);
 
-  // Seated strictly above Threshold/Bindi and beneath Flute
+  // Seated strictly above Threshold (#5, top ~0.0835) and beneath Flute (#3, bottom ~0.128)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.041, 0.02);
+  trayRestAnchor.position.set(0.0, 0.092, 0.02);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.032, 0.0));
 
   const flightRig = createPamphletFlightRig({
@@ -743,6 +745,7 @@ export function createDeviPamphletActor(
       // Stage 2: top gate (Panel 0) & bottom gate (Panel 3) swing open symmetrically into the 4-panel sheet
       const openMid = smoothstep(smoothUnfold / 0.44);
       const openGates = smoothstep((smoothUnfold - 0.36) / 0.62);
+      innerTextMask.setReveal(clamp((openMid - 0.04) / 0.16, 0, 1));
 
       lowerMidHinge.rotation.x = -Math.PI * (1 - openMid);
       lowerMidHinge.position.y = T * 4.5 * (1 - openMid);

@@ -308,9 +308,9 @@ export function createDuskPamphletActor(
   const rootGroup = new THREE.Group();
   rootGroup.add(cardMesh);
 
-  // Seated strictly above Leg and beneath Face
+  // Seated strictly above Leg (#8, top ~0.0565) and beneath Face (#6, bottom ~0.0675)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.019, -0.006);
+  trayRestAnchor.position.set(0.0, 0.062, -0.006);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, -0.018, 0.0));
 
   const flightRig = createPamphletFlightRig({

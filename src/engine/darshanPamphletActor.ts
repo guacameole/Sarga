@@ -12,6 +12,7 @@ import { computeOpeningScatterSample } from '@/lib/openingBurst';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
+  installFoldedTextRevealMask,
   paintCardBumpMap,
   paintFittedHandwritingLine,
 } from './pamphletFlight';
@@ -475,6 +476,7 @@ export function createDarshanPamphletActor(initialFonts: {
     metalness: 0.0,
     envMapIntensity: 0.22,
   });
+  const innerTextMask = installFoldedTextRevealMask(letterMat);
 
   const backDarkMat = new THREE.MeshStandardMaterial({
     color: '#19191b',
@@ -581,7 +583,7 @@ export function createDarshanPamphletActor(initialFonts: {
     backDarkMat,
   ]);
 
-  [panel0Mesh, panel1Mesh, panel2Mesh, panel3Mesh].forEach((m, idx) => {
+  [panel1Mesh, panel0Mesh, panel3Mesh, panel2Mesh].forEach((m, idx) => {
     m.castShadow = true;
     m.receiveShadow = true;
     m.renderOrder = 6 + idx;
@@ -620,9 +622,9 @@ export function createDarshanPamphletActor(initialFonts: {
   // so the Chakra stays serenely centered in the cosmos while the scroll glides smoothly over it.
   const sanctuaryAnchor = new THREE.Group();
 
-  // Seated on the very floor of the brown kraft tray beneath Lotus
+  // Seated cleanly at the floor of the brown kraft tray beneath Lotus (y = 0.044)
   const trayRestAnchor = new THREE.Group();
-  trayRestAnchor.position.set(0.0, 0.003, 0.002);
+  trayRestAnchor.position.set(0.0, 0.008, 0.002);
   trayRestAnchor.quaternion.setFromEuler(new THREE.Euler(0.0, 0.012, 0.0));
 
   const trayWorldPos = new THREE.Vector3();
@@ -683,6 +685,7 @@ export function createDarshanPamphletActor(initialFonts: {
       // 2. Smooth sacred golden unfold synchronized with soft starburst bloom
       const openMid = smoothstep(clamp((smoothChakra - 0.36) / 0.34, 0, 1));
       const openGates = smoothstep(clamp((smoothChakra - 0.42) / 0.36, 0, 1));
+      innerTextMask.setReveal(clamp((openMid - 0.04) / 0.16, 0, 1));
 
       lowerMidHinge.rotation.x = -Math.PI * (1 - openMid) + tryCrackAngle;
       lowerMidHinge.position.y = T * 4.5 * (1 - openMid);

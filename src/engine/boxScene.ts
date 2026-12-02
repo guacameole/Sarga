@@ -775,39 +775,19 @@ export function mountAsciiBoxScene(
 
     const burstActive =
       stage.burstOutProgress > 0.01 && stage.ribbonGatherProgress < 0.99;
-    const g = stage.ribbonGatherProgress;
     const constellationActive = stage.tenthCardJourneyProgress < 0.78;
-    trikalaPamphlet.group.visible =
+    const trayAndCardVisible =
       (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
-    twoPointsPamphlet.group.visible =
-      (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
-    flutePamphlet.group.visible =
-      (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
-    deviPamphlet.group.visible =
-      (stage.boxOpenProgress > 0.01 || burstActive) && constellationActive;
-    thresholdPamphlet.group.visible =
-      ((stage.burstOutProgress > 0.01 && g < 0.92) ||
-        stage.fourthLiftProgress > 0.05) &&
-      constellationActive;
-    facePamphlet.group.visible =
-      ((stage.burstOutProgress > 0.01 && g < 0.9) ||
-        stage.fifthCardLiftProgress > 0.05) &&
-      constellationActive;
-    duskPamphlet.group.visible =
-      ((stage.burstOutProgress > 0.01 && g < 0.88) ||
-        stage.sixthCardLiftProgress > 0.05) &&
-      constellationActive;
-    legPamphlet.group.visible =
-      ((stage.burstOutProgress > 0.01 && g < 0.86) ||
-        stage.seventhCardLiftProgress > 0.05) &&
-      constellationActive;
-    lotusPamphlet.group.visible =
-      ((stage.burstOutProgress > 0.01 && g < 0.84) ||
-        stage.eighthCardLiftProgress > 0.05) &&
-      constellationActive;
-    darshanPamphlet.group.visible =
-      (stage.burstOutProgress > 0.01 && g < 0.82) ||
-      stage.ninthCardLiftProgress > 0.05;
+    trikalaPamphlet.group.visible = trayAndCardVisible;
+    twoPointsPamphlet.group.visible = trayAndCardVisible;
+    flutePamphlet.group.visible = trayAndCardVisible;
+    deviPamphlet.group.visible = trayAndCardVisible;
+    thresholdPamphlet.group.visible = trayAndCardVisible;
+    facePamphlet.group.visible = trayAndCardVisible;
+    duskPamphlet.group.visible = trayAndCardVisible;
+    legPamphlet.group.visible = trayAndCardVisible;
+    lotusPamphlet.group.visible = trayAndCardVisible;
+    darshanPamphlet.group.visible = stage.boxOpenProgress > 0.01 || burstActive;
     motesBundle.group.visible =
       stage.boxOpenProgress > 0.04 || stage.boxGlowProgress > 0.04;
     motesBundle.material.opacity = clamp(
