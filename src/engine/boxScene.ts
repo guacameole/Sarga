@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createAnkletGestureActor } from './ankletGestureActor';
 import { createBinduApertureActor } from './binduApertureActor';
+import { createCelestialBackdropActor } from './celestialBackdropActor';
 import { createDeviPamphletActor } from './deviPamphletActor';
 import { createDiyaFlameActor } from './diyaFlameActor';
 import { createDuskPamphletActor } from './duskPamphletActor';
@@ -292,6 +293,9 @@ export function mountAsciiBoxScene(
   boxParts.root.add(ribbon.boxAttachAnchor);
   scene3d.add(ribbon.group);
 
+  const celestialBackdrop = createCelestialBackdropActor();
+  scene3d.add(celestialBackdrop.group);
+
   const motesBundle = createInteriorMotes();
   boxParts.baseGroup.add(motesBundle.group);
 
@@ -572,6 +576,15 @@ export function mountAsciiBoxScene(
     motesBundle.group.visible = stage.boxOpenProgress > 0.04;
     motesBundle.material.opacity = stage.boxOpenProgress * 0.45;
     boxParts.setBackdropDim(stage.backdropDim);
+    celestialBackdrop.update({
+      dt,
+      elapsed,
+      camera,
+      stage,
+      pointerX,
+      pointerY,
+      motionScale,
+    });
 
     renderer.setRenderTarget(null);
     renderer.clear();
@@ -614,6 +627,7 @@ export function mountAsciiBoxScene(
       duskVeil.dispose();
       ankletGesture.dispose();
       ribbon.dispose();
+      celestialBackdrop.dispose();
       boxParts.dispose();
       motesBundle.dispose();
       textures.dispose();
