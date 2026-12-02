@@ -87,9 +87,9 @@ export function computeDarshanFlightPoint(
 
 export interface DarshanPamphletActor {
   trayRestAnchor: THREE.Group;
+  sanctuaryAnchor: THREE.Group;
   group: THREE.Group;
   struggleLipAnchor: THREE.Object3D;
-  chakraCoreAnchor: THREE.Object3D;
   setFonts: (fonts: { latin: string; deva: string; letter: string }) => void;
   update: (params: {
     dt: number;
@@ -594,17 +594,17 @@ export function createDarshanPamphletActor(initialFonts: {
   bottomTipHinge.add(panel3Mesh);
   lowerMidHinge.add(bottomTipHinge);
 
-  const chakraCoreAnchor = new THREE.Object3D();
-  chakraCoreAnchor.position.set(0, 0.04, 0);
-
   const foldOffsetGroup = new THREE.Group();
   foldOffsetGroup.add(panel1Mesh);
   foldOffsetGroup.add(topFlapHinge);
   foldOffsetGroup.add(lowerMidHinge);
-  foldOffsetGroup.add(chakraCoreAnchor);
 
   const rootGroup = new THREE.Group();
   rootGroup.add(foldOffsetGroup);
+
+  // Separate world-space anchor anchored to Darshan's flight center (no vertical pan drift!),
+  // so the Chakra stays serenely centered in the cosmos while the scroll glides smoothly over it.
+  const sanctuaryAnchor = new THREE.Group();
 
   // Seated on the very floor of the brown kraft tray beneath Lotus
   const trayRestAnchor = new THREE.Group();
@@ -623,17 +623,13 @@ export function createDarshanPamphletActor(initialFonts: {
   const wobbleEuler = new THREE.Euler();
   const wobbleQuat = new THREE.Quaternion();
 
-  let smoothJourney = 0;
-  let smoothTry = 0;
-  let smoothChakra = 0;
-  let smoothPan = 0;
-  let smoothSettle = 0;
+  let smoothTremor = 0;
 
   return {
     trayRestAnchor,
+    sanctuaryAnchor,
     group: rootGroup,
     struggleLipAnchor,
-    chakraCoreAnchor,
     setFonts: (fonts) => {
       if (disposed) return;
       activeFonts = fonts;
@@ -647,25 +643,14 @@ export function createDarshanPamphletActor(initialFonts: {
       }
     },
     update: ({ dt, elapsed, stage, camera }) => {
-      smoothJourney = damp(
-        smoothJourney,
-        stage.tenthCardJourneyProgress,
-        7.5,
-        dt
-      );
-      smoothTry = damp(smoothTry, stage.tenthRibbonTryProgress, 10.0, dt);
-      smoothChakra = damp(smoothChakra, stage.tenthChakraProgress, 8.2, dt);
-      smoothPan = damp(smoothPan, stage.tenthReadPanProgress, 6.8, dt);
-      smoothSettle = damp(
-        smoothSettle,
-        stage.tenthFinaleSettleProgress,
-        6.0,
-        dt
-      );
+      // Directly read already-smoothed stage values so camera, booklet, and Chakra move in exact frame lockstep
+      const smoothJourney = stage.tenthCardJourneyProgress;
+      const smoothTry = stage.tenthRibbonTryProgress;
+      const smoothChakra = stage.tenthChakraProgress;
+      const smoothPan = stage.tenthReadPanProgress;
+      const smoothSettle = stage.tenthFinaleSettleProgress;
 
       // 1. Two visible ribbon tug struggles before Chakra unlocks the seal
-      // Pull 1: peaks ~0.30 rad (~17 deg) around try=0.28, slips back near 0.44
-      // Pull 2: strains harder ~0.41 rad (~23.5 deg) around try=0.64, snaps firmly shut at 0.84
       const pull1 =
         Math.sin(smoothstep(clamp((smoothTry - 0.12) / 0.34, 0, 1)) * Math.PI) *
         0.3;
@@ -673,13 +658,17 @@ export function createDarshanPamphletActor(initialFonts: {
         Math.sin(smoothstep(clamp((smoothTry - 0.46) / 0.38, 0, 1)) * Math.PI) *
         0.41;
       const struggleForce = Math.max(pull1, pull2);
-      const tremor =
-        struggleForce > 0.04 ? Math.sin(elapsed * 34.0) * 0.02 * struggleForce : 0;
-      const tryCrackAngle = (struggleForce + tremor) * (1 - smoothChakra);
+      smoothTremor = damp(
+        smoothTremor,
+        struggleForce > 0.04 ? Math.sin(elapsed * 34.0) * 0.02 * struggleForce : 0,
+        18.0,
+        dt
+      );
+      const tryCrackAngle = (struggleForce + smoothTremor) * (1 - smoothChakra);
 
-      // 2. Sudden golden Chakra burst unlocks all 4 panels cleanly open during chakraProgress [0.38 .. 0.72]
-      const openMid = smoothstep(clamp((smoothChakra - 0.38) / 0.28, 0, 1));
-      const openGates = smoothstep(clamp((smoothChakra - 0.44) / 0.3, 0, 1));
+      // 2. Smooth sacred golden unfold synchronized with soft starburst bloom
+      const openMid = smoothstep(clamp((smoothChakra - 0.36) / 0.34, 0, 1));
+      const openGates = smoothstep(clamp((smoothChakra - 0.42) / 0.36, 0, 1));
 
       lowerMidHinge.rotation.x = -Math.PI * (1 - openMid) + tryCrackAngle;
       lowerMidHinge.position.y = T * 4.5 * (1 - openMid);
@@ -692,7 +681,7 @@ export function createDarshanPamphletActor(initialFonts: {
 
       foldOffsetGroup.position.z = -0.5 * pH * openMid;
 
-      // 3. World position: rests in kraft tray floor -> soars along ascending starlight arc -> sanctuary center
+      // 3. World position along the box-clearing sky spline
       trayRestAnchor.getWorldPosition(trayWorldPos);
       trayRestAnchor.getWorldQuaternion(trayWorldQuat);
 
@@ -700,8 +689,8 @@ export function createDarshanPamphletActor(initialFonts: {
       camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
 
       computeDarshanFlightPoint(smoothJourney, trayWorldPos, flightPos);
+      sanctuaryAnchor.position.copy(flightPos);
 
-      // Fit scale comfortably to the resting sanctuary distance (never inflated by mid-flight cam distance!)
       const sanctuaryBaseDist =
         (camera.aspect < 0.85
           ? clamp(3.3 / camera.aspect, 3.8, 6.2)
@@ -767,7 +756,7 @@ export function createDarshanPamphletActor(initialFonts: {
       // Orientation: rests flat -> banks heroically during space flight -> faces camera squarely
       const orientMix = smoothstep(clamp((smoothJourney - 0.22) / 0.65, 0, 1));
       const flightBank = Math.sin(smoothJourney * Math.PI);
-      const shakeRoll = -tremor * 0.35;
+      const shakeRoll = -smoothTremor * 0.35;
       wobbleEuler.set(
         flightBank * -0.18,
         flightBank * 0.24,

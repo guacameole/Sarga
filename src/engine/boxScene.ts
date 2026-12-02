@@ -279,6 +279,7 @@ export function mountAsciiBoxScene(
 
   const darshanPamphlet = createDarshanPamphletActor(readTrikalaFonts());
   boxParts.papersAnchor.add(darshanPamphlet.trayRestAnchor);
+  scene3d.add(darshanPamphlet.sanctuaryAnchor);
   scene3d.add(darshanPamphlet.group);
 
   const deviPamphlet = createDeviPamphletActor(readTwoPointsPoemFont());
@@ -428,7 +429,7 @@ export function mountAsciiBoxScene(
     lastTime = now;
     elapsed += dt;
 
-    smoothScrollProgress = damp(smoothScrollProgress, targetScrollProgress, 8.5, dt);
+    smoothScrollProgress = damp(smoothScrollProgress, targetScrollProgress, 7.2, dt);
     const stage = computeScrollStage(smoothScrollProgress);
     currentStage = stage;
 
@@ -553,6 +554,7 @@ export function mountAsciiBoxScene(
     duskPamphlet.group.updateMatrixWorld(true);
     legPamphlet.group.updateMatrixWorld(true);
     lotusPamphlet.group.updateMatrixWorld(true);
+    darshanPamphlet.sanctuaryAnchor.updateMatrixWorld(true);
     darshanPamphlet.group.updateMatrixWorld(true);
     deviPamphlet.group.updateMatrixWorld(true);
 
@@ -637,12 +639,11 @@ export function mountAsciiBoxScene(
       cardDepth: LOTUS_DIMENSIONS.depth,
     });
     chakraReveal.update({
-      dt,
       elapsed,
       camera,
       chakraProgress: stage.tenthChakraProgress,
       settleProgress: stage.tenthFinaleSettleProgress,
-      targetAnchor: darshanPamphlet.chakraCoreAnchor,
+      targetAnchor: darshanPamphlet.sanctuaryAnchor,
     });
     ribbon.update({
       dt,

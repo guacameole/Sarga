@@ -1,9 +1,8 @@
 import * as THREE from 'three';
-import { clamp, damp } from '@/lib/asciiRamp';
+import { clamp } from '@/lib/asciiRamp';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 
 export interface ChakraRevealUpdateParams {
-  dt: number;
   elapsed: number;
   camera: THREE.Camera;
   chakraProgress: number;
@@ -24,8 +23,7 @@ function smoothstep(t: number): number {
 }
 
 /**
- * Generates an intricate 16-flame sacred Sudarshan Chakra / lotus aureole ring
- * in molten celestial gold.
+ * Generates an intricate 16-petal molten-gold Sudarshan / sacred lotus Chakra ring.
  */
 function createOuterChakraTexture(size = 1024): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -38,53 +36,53 @@ function createOuterChakraTexture(size = 1024): THREE.CanvasTexture {
     ctx.save();
     ctx.translate(c, c);
 
-    // Warm outer halo ring
-    const halo = ctx.createRadialGradient(0, 0, size * 0.22, 0, 0, size * 0.49);
+    const halo = ctx.createRadialGradient(0, 0, size * 0.2, 0, 0, size * 0.49);
     halo.addColorStop(0.0, 'rgba(255, 224, 140, 0.0)');
-    halo.addColorStop(0.55, 'rgba(255, 210, 112, 0.34)');
-    halo.addColorStop(0.82, 'rgba(255, 190, 82, 0.14)');
+    halo.addColorStop(0.55, 'rgba(255, 210, 112, 0.28)');
+    halo.addColorStop(0.84, 'rgba(255, 190, 82, 0.12)');
     halo.addColorStop(1.0, 'rgba(255, 175, 70, 0.0)');
     ctx.fillStyle = halo;
     ctx.beginPath();
     ctx.arc(0, 0, size * 0.49, 0, Math.PI * 2);
     ctx.fill();
 
-    // Concentric golden rims
-    ctx.strokeStyle = 'rgba(255, 232, 162, 0.92)';
-    ctx.lineWidth = 4;
+    ctx.shadowColor = 'rgba(255, 226, 150, 0.6)';
+    ctx.shadowBlur = 10;
+
+    ctx.strokeStyle = 'rgba(255, 234, 168, 0.9)';
+    ctx.lineWidth = 3.6;
     ctx.beginPath();
     ctx.arc(0, 0, size * 0.34, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(255, 206, 108, 0.85)';
-    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(255, 208, 114, 0.8)';
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(0, 0, size * 0.295, 0, Math.PI * 2);
     ctx.stroke();
 
-    // 16 Sudarshan flame-tipped curved blades
     for (let i = 0; i < 16; i++) {
       ctx.save();
       ctx.rotate((i / 16) * Math.PI * 2);
       ctx.beginPath();
       ctx.moveTo(0, -size * 0.34);
       ctx.quadraticCurveTo(
-        size * 0.055,
-        -size * 0.41,
-        size * 0.018,
-        -size * 0.475
+        size * 0.052,
+        -size * 0.405,
+        size * 0.015,
+        -size * 0.472
       );
       ctx.quadraticCurveTo(
         -size * 0.018,
-        -size * 0.415,
-        -size * 0.024,
+        -size * 0.41,
+        -size * 0.022,
         -size * 0.34
       );
       ctx.closePath();
-      const fg = ctx.createLinearGradient(0, -size * 0.34, 0, -size * 0.475);
-      fg.addColorStop(0, 'rgba(255, 224, 140, 0.92)');
-      fg.addColorStop(0.6, 'rgba(255, 240, 196, 0.96)');
-      fg.addColorStop(1, 'rgba(255, 252, 232, 0.72)');
+      const fg = ctx.createLinearGradient(0, -size * 0.34, 0, -size * 0.472);
+      fg.addColorStop(0, 'rgba(255, 224, 140, 0.9)');
+      fg.addColorStop(0.65, 'rgba(255, 240, 196, 0.92)');
+      fg.addColorStop(1, 'rgba(255, 252, 232, 0.52)');
       ctx.fillStyle = fg;
       ctx.fill();
       ctx.restore();
@@ -111,10 +109,11 @@ function createInnerYantraTexture(size = 1024): THREE.CanvasTexture {
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(c, c);
+    ctx.shadowColor = 'rgba(255, 236, 178, 0.65)';
+    ctx.shadowBlur = 10;
 
-    // 12 radiant spokes
-    ctx.strokeStyle = 'rgba(255, 244, 206, 0.88)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255, 244, 206, 0.85)';
+    ctx.lineWidth = 2.8;
     for (let i = 0; i < 12; i++) {
       ctx.save();
       ctx.rotate((i / 12) * Math.PI * 2);
@@ -125,10 +124,9 @@ function createInnerYantraTexture(size = 1024): THREE.CanvasTexture {
       ctx.restore();
     }
 
-    // Interlaced Shatkona (upward & downward sacred triangles)
     const r = size * 0.25;
-    ctx.lineWidth = 3.2;
-    ctx.strokeStyle = 'rgba(255, 246, 214, 0.94)';
+    ctx.lineWidth = 3.0;
+    ctx.strokeStyle = 'rgba(255, 246, 214, 0.92)';
     for (const dir of [1, -1] as const) {
       ctx.beginPath();
       for (let k = 0; k < 3; k++) {
@@ -142,14 +140,13 @@ function createInnerYantraTexture(size = 1024): THREE.CanvasTexture {
       ctx.stroke();
     }
 
-    // Glowing inner Bindu core disc
-    const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.14);
-    coreGrad.addColorStop(0.0, 'rgba(255, 255, 252, 1.0)');
-    coreGrad.addColorStop(0.42, 'rgba(255, 236, 178, 0.85)');
+    const coreGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, size * 0.16);
+    coreGrad.addColorStop(0.0, 'rgba(255, 255, 252, 0.95)');
+    coreGrad.addColorStop(0.45, 'rgba(255, 236, 178, 0.72)');
     coreGrad.addColorStop(1.0, 'rgba(255, 206, 112, 0.0)');
     ctx.fillStyle = coreGrad;
     ctx.beginPath();
-    ctx.arc(0, 0, size * 0.14, 0, Math.PI * 2);
+    ctx.arc(0, 0, size * 0.16, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -161,10 +158,10 @@ function createInnerYantraTexture(size = 1024): THREE.CanvasTexture {
 }
 
 /**
- * Generates high-energy radial sunburst rays + blinding white-gold flash core
- * fired at the exact instant the Chakra unlocks Darshan's folded seal.
+ * Generates an ultra-soft volumetric starlight bloom & diffused golden shafts
+ * (feathered via radial gradients + shadowBlur — zero pixelated spoke edges).
  */
-function createSunburstFlashTexture(size = 512): THREE.CanvasTexture {
+function createSunburstFlashTexture(size = 1024): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -175,30 +172,33 @@ function createSunburstFlashTexture(size = 512): THREE.CanvasTexture {
     ctx.save();
     ctx.translate(c, c);
 
-    // Intense central glow
+    // Wide creamy cosmic aureole fade
     const rad = ctx.createRadialGradient(0, 0, 0, 0, 0, c);
-    rad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-    rad.addColorStop(0.24, 'rgba(255, 244, 198, 0.94)');
-    rad.addColorStop(0.56, 'rgba(255, 206, 110, 0.36)');
-    rad.addColorStop(1.0, 'rgba(255, 178, 72, 0.0)');
+    rad.addColorStop(0.0, 'rgba(255, 255, 252, 1.0)');
+    rad.addColorStop(0.18, 'rgba(255, 246, 208, 0.88)');
+    rad.addColorStop(0.42, 'rgba(255, 214, 132, 0.42)');
+    rad.addColorStop(0.72, 'rgba(255, 188, 92, 0.1)');
+    rad.addColorStop(1.0, 'rgba(255, 172, 70, 0.0)');
     ctx.fillStyle = rad;
     ctx.fillRect(-c, -c, size, size);
 
-    // 24 piercing god-rays
-    for (let i = 0; i < 24; i++) {
+    // Feathered soft volumetric rays (blurred glow cones, never jagged edges)
+    ctx.shadowColor = 'rgba(255, 232, 168, 0.55)';
+    ctx.shadowBlur = 24;
+    for (let i = 0; i < 16; i++) {
       ctx.save();
-      ctx.rotate((i / 24) * Math.PI * 2);
+      ctx.rotate((i / 16) * Math.PI * 2);
       const longRay = i % 2 === 0;
-      const len = longRay ? size * 0.49 : size * 0.36;
+      const len = longRay ? size * 0.46 : size * 0.34;
       const rg = ctx.createLinearGradient(0, 0, 0, -len);
-      rg.addColorStop(0, 'rgba(255, 252, 236, 0.95)');
-      rg.addColorStop(1, 'rgba(255, 212, 128, 0.0)');
+      rg.addColorStop(0.0, 'rgba(255, 250, 232, 0.45)');
+      rg.addColorStop(0.45, 'rgba(255, 224, 148, 0.16)');
+      rg.addColorStop(1.0, 'rgba(255, 202, 112, 0.0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.lineTo(longRay ? -8 : -4, -len * 0.35);
-      ctx.lineTo(0, -len);
-      ctx.lineTo(longRay ? 8 : 4, -len * 0.35);
+      ctx.quadraticCurveTo(longRay ? -22 : -14, -len * 0.45, 0, -len);
+      ctx.quadraticCurveTo(longRay ? 22 : 14, -len * 0.45, 0, 0);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
@@ -212,7 +212,7 @@ function createSunburstFlashTexture(size = 512): THREE.CanvasTexture {
 }
 
 /**
- * Generates an expanding thin crisp shockwave light ring when the seal breaks open.
+ * Generates an expanding silky golden halo ripple when the seal yields.
  */
 function createShockwaveRingTexture(size = 512): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -222,10 +222,10 @@ function createShockwaveRingTexture(size = 512): THREE.CanvasTexture {
   if (ctx) {
     const c = size * 0.5;
     ctx.clearRect(0, 0, size, size);
-    const rg = ctx.createRadialGradient(c, c, c * 0.68, c, c, c);
+    const rg = ctx.createRadialGradient(c, c, c * 0.58, c, c, c);
     rg.addColorStop(0.0, 'rgba(255, 230, 154, 0.0)');
-    rg.addColorStop(0.42, 'rgba(255, 242, 198, 0.9)');
-    rg.addColorStop(0.68, 'rgba(255, 212, 118, 0.42)');
+    rg.addColorStop(0.42, 'rgba(255, 242, 198, 0.65)');
+    rg.addColorStop(0.72, 'rgba(255, 212, 118, 0.25)');
     rg.addColorStop(1.0, 'rgba(255, 190, 90, 0.0)');
     ctx.fillStyle = rg;
     ctx.fillRect(0, 0, size, size);
@@ -237,9 +237,10 @@ function createShockwaveRingTexture(size = 512): THREE.CanvasTexture {
 
 /**
  * Sacred golden Sudarshan Chakra reveal actor:
- * Descends from a randomized upper sky origin onto sealed Darshan after the crimson
- * ribbon fails, spins faster until erupting in a blinding golden light burst that unlocks
- * the 4 accordion panels, then settles serenely behind the readable Promise letter.
+ * Descends smoothly from a seeded upper celestial entry onto sealed Darshan after
+ * the ribbon fails, builds golden light into a silky diffused starburst as it
+ * unlocks the 4 panels, and cross-fades cleanly into a stationary rotating sanctuary
+ * aureole behind the readable scroll (zero clipping, zero pan drift).
  */
 export function createChakraRevealActor(
   randSeed: number = Math.random()
@@ -247,10 +248,11 @@ export function createChakraRevealActor(
   const rng = createSeededPrng(
     Math.floor(clamp(randSeed, 0, 0.9999) * 900000) + 733
   );
-  // Seeded upper celestial entry (either overhead center-top or upper-left / upper-right diagonal)
   const entryMode = rng();
   const entryXOffset =
-    entryMode < 0.36 ? (rng() - 0.5) * 0.35 : (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 0.9);
+    entryMode < 0.36
+      ? (rng() - 0.5) * 0.35
+      : (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 0.9);
   const entryYOffset = 2.6 + rng() * 1.1;
 
   const group = new THREE.Group();
@@ -258,11 +260,37 @@ export function createChakraRevealActor(
 
   const outerTex = createOuterChakraTexture(1024);
   const innerTex = createInnerYantraTexture(1024);
-  const flashTex = createSunburstFlashTexture(512);
+  const flashTex = createSunburstFlashTexture(1024);
   const waveTex = createShockwaveRingTexture(512);
 
-  const chakraGeo = new THREE.PlaneGeometry(2.55, 2.55);
-  const outerMat = new THREE.MeshBasicMaterial({
+  // Foreground descending wheel (before burst handoff)
+  const frontWheelGeo = new THREE.PlaneGeometry(2.4, 2.4);
+  const frontOuterMat = new THREE.MeshBasicMaterial({
+    map: outerTex,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+    side: THREE.DoubleSide,
+  });
+  const frontInnerMat = new THREE.MeshBasicMaterial({
+    map: innerTex,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+    side: THREE.DoubleSide,
+  });
+  const frontOuterMesh = new THREE.Mesh(frontWheelGeo, frontOuterMat);
+  const frontInnerMesh = new THREE.Mesh(frontWheelGeo, frontInnerMat);
+  frontOuterMesh.renderOrder = 24;
+  frontInnerMesh.renderOrder = 25;
+
+  // Sanctuary background aureole (fades in strictly behind the unfolding panels)
+  const backWheelGeo = new THREE.PlaneGeometry(2.85, 2.85);
+  const backOuterMat = new THREE.MeshBasicMaterial({
     map: outerTex,
     transparent: true,
     opacity: 0,
@@ -271,7 +299,7 @@ export function createChakraRevealActor(
     depthTest: true,
     side: THREE.DoubleSide,
   });
-  const innerMat = new THREE.MeshBasicMaterial({
+  const backInnerMat = new THREE.MeshBasicMaterial({
     map: innerTex,
     transparent: true,
     opacity: 0,
@@ -280,8 +308,12 @@ export function createChakraRevealActor(
     depthTest: true,
     side: THREE.DoubleSide,
   });
+  const backOuterMesh = new THREE.Mesh(backWheelGeo, backOuterMat);
+  const backInnerMesh = new THREE.Mesh(backWheelGeo, backInnerMat);
+  backOuterMesh.renderOrder = 2;
+  backInnerMesh.renderOrder = 3;
 
-  const flashGeo = new THREE.PlaneGeometry(4.4, 4.4);
+  const flashGeo = new THREE.PlaneGeometry(4.6, 4.6);
   const flashMat = new THREE.MeshBasicMaterial({
     map: flashTex,
     transparent: true,
@@ -303,43 +335,38 @@ export function createChakraRevealActor(
     side: THREE.DoubleSide,
   });
 
-  const outerMesh = new THREE.Mesh(chakraGeo, outerMat);
-  const innerMesh = new THREE.Mesh(chakraGeo, innerMat);
   const flashMesh = new THREE.Mesh(flashGeo, flashMat);
   const waveMesh = new THREE.Mesh(waveGeo, waveMat);
-
-  outerMesh.renderOrder = 2;
-  innerMesh.renderOrder = 3;
   flashMesh.renderOrder = 28;
   waveMesh.renderOrder = 27;
 
-  group.add(outerMesh, innerMesh, flashMesh, waveMesh);
+  group.add(
+    backOuterMesh,
+    backInnerMesh,
+    frontOuterMesh,
+    frontInnerMesh,
+    flashMesh,
+    waveMesh
+  );
 
-  const light = new THREE.PointLight('#ffd98c', 0, 12, 1.5);
+  const light = new THREE.PointLight('#ffd98c', 0, 14, 1.4);
 
   const targetWorld = new THREE.Vector3();
   const camRight = new THREE.Vector3();
-  const camUp = new THREE.Vector3();
   const camForward = new THREE.Vector3();
-
-  let smoothChakra = 0;
-  let smoothSettle = 0;
+  const camUp = new THREE.Vector3();
 
   return {
     group,
     light,
     update: ({
-      dt,
       elapsed,
       camera,
       chakraProgress,
       settleProgress,
       targetAnchor,
     }) => {
-      smoothChakra = damp(smoothChakra, chakraProgress, 9.0, dt);
-      smoothSettle = damp(smoothSettle, settleProgress, 6.5, dt);
-
-      if (smoothChakra <= 0.004) {
+      if (chakraProgress <= 0.002) {
         group.visible = false;
         light.intensity = 0;
         return;
@@ -353,74 +380,92 @@ export function createChakraRevealActor(
       camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
       camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
 
-      // Approach: sweeps from top/random sky angle (t: 0..0.38) onto center of sealed Darshan
-      const descendMix = smoothstep(clamp(smoothChakra / 0.38, 0, 1));
+      // Approach: arcs smoothly from top/random sky angle down to sealed cover center (0..0.38)
+      const descendMix = smoothstep(clamp(chakraProgress / 0.38, 0, 1));
       const oneMinus = 1 - descendMix;
-
-      // After unlocking (t > 0.46), glides cleanly behind the open 4-panel sheet so every line reads sharp
-      const behindMix = smoothstep(clamp((smoothChakra - 0.42) / 0.24, 0, 1));
-      const zOffsetAlongCamForward = -0.14 + behindMix * 0.46; // -0.14 (in front) -> +0.32 (behind)
 
       group.position
         .copy(targetWorld)
         .addScaledVector(camRight, entryXOffset * oneMinus * oneMinus)
-        .addScaledVector(camUp, entryYOffset * oneMinus)
-        .addScaledVector(camForward, zOffsetAlongCamForward);
-
+        .addScaledVector(camUp, entryYOffset * oneMinus);
       group.quaternion.copy(camera.quaternion);
+
       light.position
         .copy(group.position)
-        .addScaledVector(camForward, -0.45);
+        .addScaledVector(camForward, -0.6);
 
-      // Flash peak right around chakraProgress = 0.45..0.56 as accordion unlocks
-      const flashUp = smoothstep(clamp((smoothChakra - 0.34) / 0.14, 0, 1));
-      const flashDown = 1 - smoothstep(clamp((smoothChakra - 0.48) / 0.24, 0, 1));
+      // Soft bloom peak across [0.34 .. 0.72] while accordion unfolds smoothly
+      const flashUp = smoothstep(clamp((chakraProgress - 0.3) / 0.16, 0, 1));
+      const flashDown =
+        1 - smoothstep(clamp((chakraProgress - 0.48) / 0.28, 0, 1));
       const flashEnv = flashUp * flashDown;
 
-      const waveU = clamp((smoothChakra - 0.38) / 0.38, 0, 1);
-      const waveFade = smoothstep(waveU / 0.16) * (1 - smoothstep((waveU - 0.3) / 0.7));
+      const waveU = clamp((chakraProgress - 0.36) / 0.4, 0, 1);
+      const waveFade =
+        smoothstep(waveU / 0.18) * (1 - smoothstep((waveU - 0.32) / 0.68));
 
-      const chakraScale =
-        THREE.MathUtils.lerp(0.18, 0.56, descendMix) +
-        behindMix * 0.78 +
-        smoothSettle * 0.38;
+      // Continuous graceful angular spin speed (no scroll-rate kick/hitch when scroll stops!)
+      const rotSpin = elapsed * 0.42 + smoothstep(clamp(chakraProgress / 0.75, 0, 1)) * 4.2;
 
-      const rotFast = elapsed * 2.2 + smoothChakra * 16.0;
-      outerMesh.rotation.z = rotFast;
-      innerMesh.rotation.z = -rotFast * 1.45;
+      // Cross-fade: front small Chakra dissolves into burst (0.34..0.52) as sanctuary backdrop halo blooms (0.42..0.76)
+      const frontEnter = smoothstep(clamp(chakraProgress / 0.14, 0, 1));
+      const frontExit =
+        1 - smoothstep(clamp((chakraProgress - 0.34) / 0.18, 0, 1));
+      const frontAlpha = frontEnter * frontExit;
+      const frontScale = THREE.MathUtils.lerp(0.16, 0.56, descendMix) + flashEnv * 0.16;
 
-      const chakraAlphaBase =
-        smoothstep(clamp(smoothChakra / 0.14, 0, 1)) *
-        (0.92 - behindMix * 0.56 + smoothSettle * 0.22);
+      frontOuterMesh.position.set(0, 0, 0.24);
+      frontInnerMesh.position.set(0, 0, 0.25);
+      frontOuterMesh.scale.setScalar(frontScale);
+      frontInnerMesh.scale.setScalar(frontScale);
+      frontOuterMesh.rotation.z = rotSpin;
+      frontInnerMesh.rotation.z = -rotSpin * 1.35;
+      frontOuterMat.opacity = clamp(frontAlpha * 0.9, 0, 0.92);
+      frontInnerMat.opacity = clamp(frontAlpha * 0.88, 0, 0.9);
 
-      outerMesh.scale.setScalar(chakraScale);
-      innerMesh.scale.setScalar(chakraScale * (1 + flashEnv * 0.28));
-      outerMat.opacity = clamp(chakraAlphaBase, 0, 0.96);
-      innerMat.opacity = clamp(chakraAlphaBase * 0.95, 0, 0.95);
+      const backEnter = smoothstep(clamp((chakraProgress - 0.38) / 0.32, 0, 1));
+      const backAlpha = backEnter * (0.34 + settleProgress * 0.24);
+      const backScale =
+        THREE.MathUtils.lerp(0.85, 1.32, backEnter) + settleProgress * 0.28;
 
-      flashMesh.scale.setScalar(0.32 + flashEnv * 1.45);
-      flashMesh.rotation.z = elapsed * 0.9;
+      // Strictly placed deeper (-Z along local group looking toward camera = away from camera!)
+      backOuterMesh.position.set(0, 0, -0.55);
+      backInnerMesh.position.set(0, 0, -0.52);
+      backOuterMesh.scale.setScalar(backScale);
+      backInnerMesh.scale.setScalar(backScale);
+      backOuterMesh.rotation.z = rotSpin * 0.6;
+      backInnerMesh.rotation.z = -rotSpin * 0.85;
+      backOuterMat.opacity = clamp(backAlpha, 0, 0.65);
+      backInnerMat.opacity = clamp(backAlpha * 0.92, 0, 0.6);
+
+      flashMesh.position.set(0, 0, 0.3);
+      flashMesh.scale.setScalar(0.28 + flashEnv * 1.45);
+      flashMesh.rotation.z = elapsed * 0.22;
       flashMat.opacity = clamp(
-        flashEnv * 0.95 + (1 - behindMix) * smoothstep(clamp(smoothChakra / 0.18, 0, 1)) * 0.28,
+        flashEnv * 0.78 + frontAlpha * 0.24,
         0,
-        1
+        0.92
       );
 
-      waveMesh.scale.setScalar(0.18 + waveU * 2.1);
-      waveMat.opacity = clamp(waveFade * 0.78, 0, 0.82);
+      waveMesh.position.set(0, 0, 0.28);
+      waveMesh.scale.setScalar(0.2 + waveU * 2.0);
+      waveMat.opacity = clamp(waveFade * 0.62, 0, 0.68);
 
       light.intensity = clamp(
-        descendMix * 2.2 + flashEnv * 7.5 + smoothSettle * 1.6,
+        descendMix * 2.0 + flashEnv * 5.8 + backEnter * 1.8,
         0,
-        10
+        9
       );
     },
     dispose: () => {
-      chakraGeo.dispose();
+      frontWheelGeo.dispose();
+      backWheelGeo.dispose();
       flashGeo.dispose();
       waveGeo.dispose();
-      outerMat.dispose();
-      innerMat.dispose();
+      frontOuterMat.dispose();
+      frontInnerMat.dispose();
+      backOuterMat.dispose();
+      backInnerMat.dispose();
       flashMat.dispose();
       waveMat.dispose();
       outerTex.dispose();
