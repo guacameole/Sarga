@@ -237,6 +237,7 @@ export function createRibbonActor(
   bandMesh.castShadow = true;
   bandMesh.receiveShadow = true;
   bandMesh.renderOrder = 14;
+  bandMesh.frustumCulled = false;
   group.add(bandMesh);
 
   const { points: boxSpiralPts } = buildBoxAndSpiralTrackPoints(mirrorDir);
@@ -436,8 +437,9 @@ export function createRibbonActor(
       curve.getTangentAt(tCurve, tangents[i]).normalize();
 
       const waveEnv = Math.sin(u * Math.PI);
-      const wave = Math.sin(u * 6.0 - wavePhase) * 0.012 * waveEnv;
-      worldSpine[i].addScaledVector(camUp, wave);
+      const wave = Math.sin(u * 6.0 - wavePhase) * 0.01 * waveEnv;
+      worldSpine[i].addScaledVector(negCamForward, wave * 0.45);
+      worldSpine[i].addScaledVector(camUp, wave * 0.65);
     }
 
     const posAttr = bandGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -449,7 +451,7 @@ export function createRibbonActor(
       const tangent = tangents[i];
 
       if (alignUp) {
-        // Minimal-twist Bishop frame seeded to camUp so horizontal orbital ribbon never pinches
+        // Minimal-twist Bishop frame seeded to camUp for horizontal flip arcs
         if (i === 0) {
           sideVec
             .copy(camUp)
@@ -466,13 +468,9 @@ export function createRibbonActor(
         prevSideVec.copy(sideVec);
         normVec.crossVectors(tangent, sideVec).normalize();
       } else {
-        desiredNorm
-          .copy(negCamForward)
-          .addScaledVector(
-            camRight,
-            Math.sin(u * 4.0 - wavePhase * 0.6) * 0.12
-          )
-          .normalize();
+        // Stable camera-facing ribbon frame: tangent runs in [camRight, camUp] plane
+        // so cross(tangent, negCamForward) never hits a vertical gimbal singularity
+        desiredNorm.copy(negCamForward).normalize();
 
         sideVec.crossVectors(tangent, desiredNorm);
         if (sideVec.lengthSq() < 1e-4) {
@@ -485,6 +483,9 @@ export function createRibbonActor(
         }
         prevSideVec.copy(sideVec);
         normVec.crossVectors(tangent, sideVec).normalize();
+        if (normVec.dot(desiredNorm) < 0) {
+          normVec.negate();
+        }
       }
 
       const liveWidth = widthFn(u);
@@ -621,6 +622,10 @@ export function createRibbonActor(
         return;
       }
 
+      const inBoxRegion = stage.tenthCardJourneyProgress < 0.05;
+      bandMesh.receiveShadow = inBoxRegion;
+      bandMesh.castShadow = inBoxRegion;
+
       if (epilogueActive && epilogueTarget) {
         group.position.set(0, 0, 0);
         group.quaternion.identity();
@@ -640,47 +645,47 @@ export function createRibbonActor(
           2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
         const visW = visH * camera.aspect;
 
-        // 0..4: Extended cosmic sky loop above/around starlight; 5..7: unveils "Ahammed Yusuf B"; 8: flies off
+        // Graceful high cosmic arc above the signature -> descends cleanly to left tip -> single sweep revealing "Ahammed Yusuf B" -> exits upper-right
         epilogueCtrlPts[0]
           .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 0.95)
-          .addScaledVector(camUp, visH * 0.68)
-          .addScaledVector(negCamForward, 0.2);
+          .addScaledVector(camRight, -visW * 1.35)
+          .addScaledVector(camUp, visH * 0.85)
+          .addScaledVector(negCamForward, 0.36);
         epilogueCtrlPts[1]
           .copy(epCenterPos)
-          .addScaledVector(camRight, -visW * 0.28)
-          .addScaledVector(camUp, visH * 0.34)
-          .addScaledVector(negCamForward, 0.28);
+          .addScaledVector(camRight, -visW * 0.34)
+          .addScaledVector(camUp, visH * 0.38)
+          .addScaledVector(negCamForward, 0.42);
         epilogueCtrlPts[2]
           .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 0.34)
-          .addScaledVector(camUp, -visH * 0.14)
-          .addScaledVector(negCamForward, 0.32);
+          .addScaledVector(camRight, visW * 0.28)
+          .addScaledVector(camUp, visH * 0.3)
+          .addScaledVector(negCamForward, 0.38);
         epilogueCtrlPts[3]
           .copy(epCenterPos)
-          .addScaledVector(camRight, -visW * 0.44)
-          .addScaledVector(camUp, visH * 0.22)
-          .addScaledVector(negCamForward, 0.24);
+          .addScaledVector(camRight, -visW * 0.48)
+          .addScaledVector(camUp, visH * 0.16)
+          .addScaledVector(negCamForward, 0.28);
         epilogueCtrlPts[4]
           .copy(epSigStartPos)
           .addScaledVector(camRight, -0.34)
-          .addScaledVector(camUp, 0.14)
-          .addScaledVector(negCamForward, 0.16);
+          .addScaledVector(camUp, 0.03)
+          .addScaledVector(negCamForward, 0.18);
         epilogueCtrlPts[5]
           .copy(epSigStartPos)
-          .addScaledVector(negCamForward, 0.12);
+          .addScaledVector(negCamForward, 0.14);
         epilogueCtrlPts[6]
           .copy(epSigMidPos)
-          .addScaledVector(camUp, 0.04)
-          .addScaledVector(negCamForward, 0.13);
+          .addScaledVector(camUp, 0.02)
+          .addScaledVector(negCamForward, 0.15);
         epilogueCtrlPts[7]
           .copy(epSigEndPos)
-          .addScaledVector(negCamForward, 0.12);
+          .addScaledVector(negCamForward, 0.14);
         epilogueCtrlPts[8]
           .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 0.95)
-          .addScaledVector(camUp, visH * 0.7)
-          .addScaledVector(negCamForward, 0.08);
+          .addScaledVector(camRight, visW * 1.38)
+          .addScaledVector(camUp, visH * 0.9)
+          .addScaledVector(negCamForward, 0.1);
 
         epilogueCurve.arcLengthDivisions = 240;
         epilogueCurve.updateArcLengths();
@@ -690,17 +695,17 @@ export function createRibbonActor(
         const exitSky = smoothstep(clamp((epilogueP - 0.84) / 0.16, 0, 1));
 
         const headPos =
-          0.12 + 0.44 * flyLead + 0.3 * sweepSig + 0.48 * exitSky;
-        const tailPos = clamp(headPos - 0.28, 0, 1);
-        const headClamped = clamp(headPos, 0.02, 1);
+          0.14 + 0.42 * flyLead + 0.28 * sweepSig + 0.46 * exitSky;
+        const tailPos = clamp(headPos - 0.28, 0, 0.99);
+        const headClamped = clamp(headPos, tailPos + 0.01, 1);
 
         extrudeCameraStreamer(
           epilogueCurve,
           tailPos,
           headClamped,
-          epilogueP * 10.0 + elapsed * 3.8,
-          (u) => 0.072 * (1 - 0.22 * u),
-          true
+          epilogueP * 8.0 + elapsed * 3.2,
+          (u) => 0.07 * (1 - 0.2 * u),
+          false
         );
         return;
       }
@@ -781,9 +786,9 @@ export function createRibbonActor(
           darshanCurve,
           tailPos,
           headClamped,
-          smoothDarshanTry * 8.0 + elapsed * 4.5,
-          (u) => 0.068 * (1 - 0.24 * u),
-          true
+          smoothDarshanTry * 8.0 + elapsed * 3.6,
+          (u) => 0.068 * (1 - 0.22 * u),
+          false
         );
         return;
       }
