@@ -246,7 +246,7 @@ export function createLegPamphletActor(
       paintFrontCanvas(frontCtx, extracted);
       frontMap.needsUpdate = true;
     };
-    drawingImg.src = '/images/leg-drawing.png';
+    drawingImg.src = '/images/leg-drawing.png?v=2';
   }
 
   const backMap = new THREE.CanvasTexture(backCanvas);
