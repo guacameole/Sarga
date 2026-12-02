@@ -27,6 +27,15 @@ function smoothstep(t: number): number {
 }
 
 /**
+ * Smoothly dissolves the orbiting memory keepsakes (#1-#9) into the starfield
+ * as Darshan flies far out from the box into deep space, avoiding any sudden pop-out.
+ */
+export function computeConstellationOpacity(tenthJourneyProgress: number): number {
+  const u = clamp((tenthJourneyProgress - 0.14) / 0.56, 0, 1);
+  return 1 - smoothstep(u);
+}
+
+/**
  * Smooth bell envelope equal to 0 before lift and after flyOff completes,
  * ensuring C1-continuous camera handoffs across all chapters without snaps.
  */

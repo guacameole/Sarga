@@ -44,6 +44,7 @@ export interface PamphletFlightRig {
     flyOffProgress: number;
     flipAngle?: number;
     elapsed?: number;
+    fadeOpacity?: number;
   }) => void;
   dispose: () => void;
 }
@@ -193,6 +194,7 @@ export function createPamphletFlightRig(
       flyOffProgress,
       flipAngle = 0,
       elapsed = 0,
+      fadeOpacity = 1,
     }) => {
       flightTimeline.seek(liftProgress * flightTimeline.duration);
       const orbitActive = Boolean(constellationSlot);
@@ -324,8 +326,25 @@ export function createPamphletFlightRig(
         object.scale.setScalar(currentScale);
       }
 
+      const targetAlpha = orbitActive ? clamp(fadeOpacity, 0, 1) : 1;
+      const isFading = targetAlpha < 0.995;
       for (const mat of materials) {
-        mat.emissiveIntensity = finalEmissive;
+        mat.emissiveIntensity = finalEmissive * targetAlpha;
+        if (isFading) {
+          if (!mat.transparent) {
+            mat.transparent = true;
+            mat.depthWrite = false;
+            mat.needsUpdate = true;
+          }
+          mat.opacity = targetAlpha;
+        } else {
+          if (mat.transparent) {
+            mat.transparent = false;
+            mat.depthWrite = true;
+            mat.needsUpdate = true;
+          }
+          mat.opacity = 1;
+        }
       }
     },
     dispose: () => {

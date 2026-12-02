@@ -10,7 +10,10 @@ import {
   DEVI_PALETTE,
 } from '@/lib/deviPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
-import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
+import {
+  computeConstellationOpacity,
+  CONSTELLATION_SLOTS,
+} from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -666,9 +669,16 @@ export function createDeviPamphletActor(
       bottomTipHinge.rotation.x = -Math.PI * (1 - openGates);
       bottomTipHinge.position.y = T * 1.15 * (1 - openGates);
 
+      const fadeOpacity = computeConstellationOpacity(
+        stage.tenthCardJourneyProgress
+      );
       const wipeMix = clamp((smoothSarga - 0.24) / 0.48, 0, 1);
       sargaRevealUniform.value = wipeMix * 1.18;
-      sargaMesh.visible = openGates > 0.85 && sargaRevealUniform.value > 0.004;
+      sargaMat.opacity = fadeOpacity;
+      sargaMesh.visible =
+        openGates > 0.85 &&
+        sargaRevealUniform.value > 0.004 &&
+        fadeOpacity > 0.005;
 
       // Keep closed packet, intermediate Photo-2 gatefold [-0.5pH..+1.5pH], and full 4-panel sheet centered
       foldOffsetGroup.position.z = -0.5 * pH * openMid;
@@ -684,6 +694,7 @@ export function createDeviPamphletActor(
         readPanProgress: stage.fourthReadPanProgress,
         flyOffProgress: stage.fourthFlyOffProgress,
         elapsed,
+        fadeOpacity,
       });
     },
     dispose: () => {

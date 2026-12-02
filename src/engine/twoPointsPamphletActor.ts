@@ -11,7 +11,10 @@ import {
   TWO_POINTS_POEM_LINES,
 } from '@/lib/twoPointsPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
-import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
+import {
+  computeConstellationOpacity,
+  CONSTELLATION_SLOTS,
+} from '@/lib/constellationTour';
 import {
   buildCardSlabGeometry,
   createPamphletFlightRig,
@@ -458,6 +461,7 @@ export function createTwoPointsPamphletActor(
         flyOffProgress: stage.secondFlyOffProgress,
         flipAngle,
         elapsed,
+        fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
       });
     },
     dispose: () => {

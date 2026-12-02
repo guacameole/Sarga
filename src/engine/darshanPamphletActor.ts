@@ -15,7 +15,20 @@ import {
   paintFittedHandwritingLine,
 } from './pamphletFlight';
 
-export const DARSHAN_SANCTUARY_CENTER = new THREE.Vector3(2.8, 3.8, -8.2);
+export const DARSHAN_SANCTUARY_CENTER = new THREE.Vector3(6.2, 7.8, -26.0);
+
+/**
+ * Shared sanctuary camera distance so Darshan stays in a balanced, moderate medium shot
+ * with breathing room around both cover and unfolded scroll on desktop and mobile.
+ */
+export function computeDarshanSanctuaryDist(
+  aspect: number,
+  settleProgress: number
+): number {
+  const base =
+    aspect < 0.85 ? clamp(4.3 / Math.max(aspect, 0.35), 5.2, 7.2) : 5.4;
+  return base + clamp(settleProgress, 0, 1) * 1.15;
+}
 
 function sampleCatmullSegment(
   p0: number,
@@ -49,23 +62,23 @@ export function computeDarshanFlightPoint(
   // 5-station trajectory: inside tray -> vertical-forward clear of lid -> wide sky arc -> cruise -> sanctuary
   const ptsX = [
     trayWorldPos.x,
-    trayWorldPos.x + 0.08,
-    -0.75,
-    1.35,
+    trayWorldPos.x + 0.12,
+    -1.1,
+    2.9,
     DARSHAN_SANCTUARY_CENTER.x,
   ];
   const ptsY = [
     trayWorldPos.y,
-    trayWorldPos.y + 2.55,
-    3.2,
-    3.65,
+    trayWorldPos.y + 2.65,
+    4.4,
+    6.4,
     DARSHAN_SANCTUARY_CENTER.y,
   ];
   const ptsZ = [
     trayWorldPos.z,
-    trayWorldPos.z + 1.25,
-    -0.8,
-    -4.6,
+    trayWorldPos.z + 1.2,
+    -4.5,
+    -15.5,
     DARSHAN_SANCTUARY_CENTER.z,
   ];
 
@@ -691,11 +704,10 @@ export function createDarshanPamphletActor(initialFonts: {
       computeDarshanFlightPoint(smoothJourney, trayWorldPos, flightPos);
       sanctuaryAnchor.position.copy(flightPos);
 
-      const sanctuaryBaseDist =
-        (camera.aspect < 0.85
-          ? clamp(3.3 / camera.aspect, 3.8, 6.2)
-          : 3.8) +
-        smoothSettle * 1.45;
+      const sanctuaryBaseDist = computeDarshanSanctuaryDist(
+        camera.aspect,
+        smoothSettle
+      );
       const visH =
         2 *
         sanctuaryBaseDist *
@@ -703,15 +715,20 @@ export function createDarshanPamphletActor(initialFonts: {
       const visW = visH * camera.aspect;
 
       const avgOpen = openMid * 0.45 + openGates * 0.55;
-      const foldedScale = Math.min((visW * 0.78) / width, (visH * 0.72) / pH);
+      const isPortrait = camera.aspect < 0.85;
+      // Match Trikala & Devi unfolding zoom: serene moderate cover fit smoothly transitioning
+      // with avgOpen into a ~46.5% read-window fit across the 4-panel scroll.
+      const foldedScale = isPortrait
+        ? Math.min((visW * 0.76) / width, (visH * 0.56) / pH)
+        : Math.min((visW * 0.48) / width, (visH * 0.52) / pH);
+      const readWindowDepth = unfoldedDepth * 0.465;
       const readWindowScale = Math.min(
         (visW * 0.88) / width,
-        (visH * 0.9) / 1.88
+        (visH * 0.88) / readWindowDepth
       );
-      const fullFinaleScale = Math.min(
-        (visW * 0.8) / width,
-        (visH * 0.8) / unfoldedDepth
-      );
+      const fullFinaleScale = isPortrait
+        ? Math.min((visW * 0.76) / width, (visH * 0.74) / unfoldedDepth)
+        : Math.min((visW * 0.72) / width, (visH * 0.78) / unfoldedDepth);
 
       const readingOrFullScale = THREE.MathUtils.lerp(
         readWindowScale,
@@ -724,8 +741,8 @@ export function createDarshanPamphletActor(initialFonts: {
         avgOpen
       );
       const midFlightScale = THREE.MathUtils.lerp(
-        1.0,
-        1.16,
+        0.88,
+        0.96,
         smoothstep(clamp(smoothJourney / 0.55, 0, 1))
       );
       const arriveZoomMix = smoothstep(clamp((smoothJourney - 0.58) / 0.42, 0, 1));
@@ -735,9 +752,9 @@ export function createDarshanPamphletActor(initialFonts: {
         arriveZoomMix
       );
 
-      // Vertical pan across the tall unfolded scroll, then re-center cleanly at final showcase pullback
+      // Vertical pan across the tall unfolded scroll, matching Trikala/Devi margin above bottom hint
       const unfoldedWorldH = unfoldedDepth * finalScale;
-      const maxPanShift = Math.max(0, 0.5 * unfoldedWorldH - visH * 0.44);
+      const maxPanShift = Math.max(0, 0.5 * unfoldedWorldH - visH * 0.42);
       const panOffsetUp =
         -maxPanShift *
         (1 - 2 * smoothPan) *

@@ -8,7 +8,10 @@ import {
   FLUTE_SKETCH_DATA,
 } from '@/lib/flutePamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
-import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
+import {
+  computeConstellationOpacity,
+  CONSTELLATION_SLOTS,
+} from '@/lib/constellationTour';
 import {
   buildCardSlabGeometry,
   createPamphletFlightRig,
@@ -629,6 +632,7 @@ export function createFlutePamphletActor(
         unfoldProgress: 0,
         flyOffProgress: stage.thirdFlyOffProgress,
         elapsed,
+        fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
       });
     },
     dispose: () => {

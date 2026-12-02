@@ -424,9 +424,9 @@ export function createChakraRevealActor(
       frontInnerMat.opacity = clamp(frontAlpha * 0.88, 0, 0.9);
 
       const backEnter = smoothstep(clamp((chakraProgress - 0.38) / 0.32, 0, 1));
-      const backAlpha = backEnter * (0.34 + settleProgress * 0.24);
+      const backAlpha = backEnter * (0.36 + settleProgress * 0.24);
       const backScale =
-        THREE.MathUtils.lerp(0.85, 1.32, backEnter) + settleProgress * 0.28;
+        THREE.MathUtils.lerp(0.95, 1.48, backEnter) + settleProgress * 0.25;
 
       // Strictly placed deeper (-Z along local group looking toward camera = away from camera!)
       backOuterMesh.position.set(0, 0, -0.55);

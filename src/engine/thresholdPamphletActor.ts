@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 import { clamp, damp } from '@/lib/asciiRamp';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
-import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
+import {
+  computeConstellationOpacity,
+  CONSTELLATION_SLOTS,
+} from '@/lib/constellationTour';
 import {
   THRESHOLD_CARD_SIZE,
   THRESHOLD_DIMENSIONS,
@@ -440,6 +443,7 @@ export function createThresholdPamphletActor(
         flyOffProgress: stage.fifthCardFlyOffProgress,
         flipAngle: 0,
         elapsed,
+        fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
       });
     },
     dispose: () => {

@@ -17,7 +17,10 @@ import {
   roughenTrikalaEdge,
 } from '@/lib/trikalaPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
-import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
+import {
+  computeConstellationOpacity,
+  CONSTELLATION_SLOTS,
+} from '@/lib/constellationTour';
 import { buildCardSlabGeometry, createPamphletFlightRig } from './pamphletFlight';
 
 export interface TrikalaFonts {
@@ -589,6 +592,7 @@ export function createTrikalaPamphletActor(
         readPanProgress: stage.pamphletReadPanProgress,
         flyOffProgress: stage.pamphletFlyOffProgress,
         elapsed,
+        fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
       });
     },
     dispose: () => {

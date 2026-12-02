@@ -5,6 +5,7 @@ import { createCelestialBackdropActor } from './celestialBackdropActor';
 import { createChakraRevealActor } from './chakraRevealActor';
 import {
   computeDarshanFlightPoint,
+  computeDarshanSanctuaryDist,
   createDarshanPamphletActor,
   DARSHAN_SANCTUARY_CENTER,
 } from './darshanPamphletActor';
@@ -190,7 +191,7 @@ export function mountAsciiBoxScene(
   const studioEnv = createStudioEnvironment(renderer);
   scene3d.environment = studioEnv.texture;
 
-  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 60);
+  const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 90);
   let baseCamDist = 8.6;
   camera.position.set(0, 2.2, 8.3);
   camera.lookAt(0, 0.06, 0);
@@ -520,36 +521,30 @@ export function mountAsciiBoxScene(
       darshanPamphlet.trayRestAnchor.getWorldPosition(trayDarshanWorld);
       computeDarshanFlightPoint(journeyU, trayDarshanWorld, darshanPoint);
 
-      const sanctuaryDist =
-        (camera.aspect < 0.85
-          ? clamp(3.3 / camera.aspect, 3.8, 6.2)
-          : 3.8) +
-        stage.tenthFinaleSettleProgress * 1.45;
+      const sanctuaryDist = computeDarshanSanctuaryDist(
+        camera.aspect,
+        stage.tenthFinaleSettleProgress
+      );
 
       // 5-stage cosmic camera chase:
       // C0 -> C1: zooms OUT wider & upward (+3.3 Z back, +1.5 Y) while Darshan lifts high clear of box
       // C1 -> C2: sweeping wide chase behind Darshan across starlight sky
-      // C2 -> C3 -> C4: gently zooms IN to frame the sealed Darshan booklet in sanctuary
+      // C2 -> C3 -> C4: gently settles into moderate sanctuary framing (never zoomed too tight)
       camSplineCtrlPts[0].copy(boxCamPos);
       camSplineCtrlPts[1].set(
         -0.45,
         boxCamPos.y + 1.5,
         boxCamPos.z + 3.3
       );
-      camSplineCtrlPts[2].set(0.35, 5.4, 5.6);
-      camSplineCtrlPts[3].set(
-        DARSHAN_SANCTUARY_CENTER.x - 0.15,
-        DARSHAN_SANCTUARY_CENTER.y + 0.25,
-        DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist + 2.6
-      );
+      camSplineCtrlPts[2].set(-1.6, 6.2, 3.0);
+      camSplineCtrlPts[3].set(1.5, 7.6, -8.5);
       camSplineCtrlPts[4].set(
         DARSHAN_SANCTUARY_CENTER.x + pointerX * 0.14 * motionScale,
         DARSHAN_SANCTUARY_CENTER.y + pointerY * 0.09 * motionScale,
         DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist
       );
 
-      const easedCamU = journeyU * journeyU * (3 - 2 * journeyU);
-      darshanCamCurve.getPoint(easedCamU, camera.position);
+      darshanCamCurve.getPoint(journeyU, camera.position);
 
       const lookRaw = clamp((journeyU - 0.06) / 0.64, 0, 1);
       const lookBlend = lookRaw * lookRaw * (3 - 2 * lookRaw);
@@ -560,7 +555,7 @@ export function mountAsciiBoxScene(
         const epDist =
           camera.aspect < 0.85 ? clamp(3.3 / camera.aspect, 3.8, 6.2) : 4.2;
         epStartCamPos.copy(camera.position);
-        epMidCamPos.set(-0.2, 4.9, -7.2);
+        epMidCamPos.set(1.0, 9.0, -23.5);
         epEndCamPos.set(
           EPILOGUE_CENTER.x + pointerX * 0.14 * motionScale,
           EPILOGUE_CENTER.y + pointerY * 0.09 * motionScale,
@@ -736,7 +731,7 @@ export function mountAsciiBoxScene(
 
     onStageChange?.(stage);
 
-    const constellationActive = stage.tenthCardJourneyProgress < 0.65;
+    const constellationActive = stage.tenthCardJourneyProgress < 0.78;
     trikalaPamphlet.group.visible =
       stage.boxOpenProgress > 0.01 && constellationActive;
     twoPointsPamphlet.group.visible =

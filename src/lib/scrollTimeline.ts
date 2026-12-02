@@ -77,14 +77,44 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
+export const DARSHAN_TRACK_START = 0.5625;
+export const DARSHAN_TRACK_END = 0.913;
+const DARSHAN_VIRTUAL_START = 0.68;
+const DARSHAN_VIRTUAL_END = 0.895;
+
+/**
+ * Maps real scroll track position `s` (across 4050dvh) to internal timeline `p`:
+ * - 0.0000 -> 0.5625 (~2278dvh): Unwrap, Lid, Keepsakes #1..#9
+ * - 0.5625 -> 0.9130 (~1420dvh): Extended unhurried Darshan flight, ribbon struggle, Chakra & reading
+ * - 0.9130 -> 1.0000 (~352dvh): Flying crimson ribbon & signature epilogue
+ */
+function mapTrackToTimeline(s: number): number {
+  if (s <= DARSHAN_TRACK_START) {
+    return (s / DARSHAN_TRACK_START) * DARSHAN_VIRTUAL_START;
+  }
+  if (s <= DARSHAN_TRACK_END) {
+    return (
+      DARSHAN_VIRTUAL_START +
+      ((s - DARSHAN_TRACK_START) / (DARSHAN_TRACK_END - DARSHAN_TRACK_START)) *
+        (DARSHAN_VIRTUAL_END - DARSHAN_VIRTUAL_START)
+    );
+  }
+  return (
+    DARSHAN_VIRTUAL_END +
+    ((s - DARSHAN_TRACK_END) / (1 - DARSHAN_TRACK_END)) *
+      (1 - DARSHAN_VIRTUAL_END)
+  );
+}
+
 /**
  * Maps normalized scroll progress [0, 1] across all ten keepsakes and the closing signature epilogue:
  * 1..9. Kraft box unwrap, lid open, keepsakes #1..#9
- * 10. Darshan Finale (0.680 -> 0.894): lifts clear above box, camera zooms out & follows, ribbon tries twice & fails, Chakra starburst unlocks the 4-panel Promise
- * 11. Creator Signature Epilogue (0.895 -> 1.000): camera glides toward flying crimson ribbon in deep night sky, ribbon dances across stars and sweeps open cursive "Ahammed Yusuf B"
+ * 10. Darshan Finale (track 0.5625 -> 0.9130): extended cosmic flight, moderate camera settle, ribbon struggle, Chakra starburst & 4-panel Promise
+ * 11. Creator Signature Epilogue (track 0.9130 -> 1.0000): camera glides toward flying crimson ribbon in deep night sky, ribbon dances across stars and sweeps open cursive "Ahammed Yusuf B"
  */
 export function computeScrollStage(rawProgress: number): ScrollStageState {
-  const p = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
+  const s = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
+  const p = mapTrackToTimeline(s);
 
   const ribbonUnwrapProgress = smoothstep((p - 0.004) / 0.024);
   const boxOpenProgress = smoothstep((p - 0.022) / 0.026);
@@ -193,7 +223,7 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const isReadingSignature = p >= 0.976 && p < 0.994;
 
   return {
-    scrollProgress: p,
+    scrollProgress: s,
     ribbonUnwrapProgress,
     boxOpenProgress,
     pamphletLiftProgress,

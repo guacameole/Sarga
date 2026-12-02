@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeConstellationOpacity,
   CONSTELLATION_SLOTS,
   computeCinematicCameraOffset,
 } from '@/lib/constellationTour';
@@ -25,11 +26,11 @@ describe('constellationTour', () => {
     expect(startOffset.offsetZ).toBe(0);
     expect(startOffset.fovDelta).toBe(0);
 
-    const openBoxOffset = computeCinematicCameraOffset(computeScrollStage(0.05));
+    const openBoxOffset = computeCinematicCameraOffset(computeScrollStage(0.041));
     expect(openBoxOffset.offsetZ).toBe(0);
 
     const darshanTakeoff = computeCinematicCameraOffset(
-      computeScrollStage(0.72)
+      computeScrollStage(0.628)
     );
     expect(darshanTakeoff.offsetX).toBe(0);
     expect(darshanTakeoff.offsetY).toBe(0);
@@ -37,12 +38,21 @@ describe('constellationTour', () => {
   });
 
   it('creates expressive per-chapter motion: macro push-in on Bindu (#5) and rising crane on Dusk (#7)', () => {
-    const binduMid = computeCinematicCameraOffset(computeScrollStage(0.38));
+    const binduMid = computeCinematicCameraOffset(computeScrollStage(0.314));
     expect(binduMid.offsetZ).toBeLessThan(-1.1);
     expect(binduMid.fovDelta).toBeLessThan(-1.0);
 
-    const duskEarly = computeCinematicCameraOffset(computeScrollStage(0.495));
-    const duskLate = computeCinematicCameraOffset(computeScrollStage(0.525));
+    const duskEarly = computeCinematicCameraOffset(computeScrollStage(0.409));
+    const duskLate = computeCinematicCameraOffset(computeScrollStage(0.434));
     expect(duskLate.offsetY).toBeGreaterThan(duskEarly.offsetY);
+  });
+
+  it('smoothly fades constellation opacity out during Darshan deep-space departure without popping', () => {
+    expect(computeConstellationOpacity(0)).toBe(1);
+    expect(computeConstellationOpacity(0.14)).toBe(1);
+    const midFade = computeConstellationOpacity(0.42);
+    expect(midFade).toBeCloseTo(0.5, 4);
+    expect(computeConstellationOpacity(0.7)).toBe(0);
+    expect(computeConstellationOpacity(1)).toBe(0);
   });
 });

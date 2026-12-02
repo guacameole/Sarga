@@ -7,7 +7,10 @@ import {
   FACE_POEM_LINES,
 } from '@/lib/facePamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
-import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
+import {
+  computeConstellationOpacity,
+  CONSTELLATION_SLOTS,
+} from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -369,6 +372,7 @@ export function createFacePamphletActor(
         unfoldProgress: 0,
         flyOffProgress: stage.sixthCardFlyOffProgress,
         elapsed,
+        fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
       });
     },
     dispose: () => {

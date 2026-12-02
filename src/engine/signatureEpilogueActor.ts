@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '@/lib/asciiRamp';
 
-export const EPILOGUE_CENTER = new THREE.Vector3(-2.6, 5.2, -13.8);
+export const EPILOGUE_CENTER = new THREE.Vector3(-3.8, 9.6, -34.0);
 
 export interface SignatureEpilogueActor {
   group: THREE.Group;

@@ -7,7 +7,10 @@ import {
   LOTUS_POEM_LINES,
 } from '@/lib/lotusPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
-import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
+import {
+  computeConstellationOpacity,
+  CONSTELLATION_SLOTS,
+} from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -365,6 +368,7 @@ export function createLotusPamphletActor(
         unfoldProgress: 0,
         flyOffProgress: stage.ninthCardFlyOffProgress,
         elapsed,
+        fadeOpacity: computeConstellationOpacity(stage.tenthCardJourneyProgress),
       });
     },
     dispose: () => {
