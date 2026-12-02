@@ -10,6 +10,7 @@ import {
   DEVI_PALETTE,
 } from '@/lib/deviPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -32,6 +33,7 @@ export interface DeviPamphletActor {
   setLetterFont: (fontFamily: string) => void;
   update: (params: {
     dt: number;
+    elapsed: number;
     stage: ScrollStageState;
     camera: THREE.PerspectiveCamera;
   }) => void;
@@ -609,6 +611,7 @@ export function createDeviPamphletActor(
       exitPitch: 0.25,
       exitYaw: 0.3,
     },
+    constellationSlot: CONSTELLATION_SLOTS.devi,
   });
 
   let smoothUnfold = 0;
@@ -632,7 +635,7 @@ export function createDeviPamphletActor(
         letterMap.needsUpdate = true;
       }
     },
-    update: ({ dt, stage, camera }) => {
+    update: ({ dt, elapsed, stage, camera }) => {
       const target = stage.fourthUnfoldProgress;
       smoothUnfold =
         target >= 0.9995 && smoothUnfold > 0.996
@@ -680,6 +683,7 @@ export function createDeviPamphletActor(
         unfoldProgress: avgOpen,
         readPanProgress: stage.fourthReadPanProgress,
         flyOffProgress: stage.fourthFlyOffProgress,
+        elapsed,
       });
     },
     dispose: () => {

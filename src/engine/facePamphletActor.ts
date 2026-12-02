@@ -7,6 +7,7 @@ import {
   FACE_POEM_LINES,
 } from '@/lib/facePamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -25,6 +26,7 @@ export interface FacePamphletActor {
   setPoemFont: (fontFamily: string) => void;
   update: (params: {
     dt: number;
+    elapsed: number;
     stage: ScrollStageState;
     camera: THREE.PerspectiveCamera;
   }) => void;
@@ -331,6 +333,7 @@ export function createFacePamphletActor(
       exitPitch: 0.25,
       exitYaw: -0.32,
     },
+    constellationSlot: CONSTELLATION_SLOTS.face,
   });
 
   let smoothBlink = 0;
@@ -345,7 +348,7 @@ export function createFacePamphletActor(
         backMap.needsUpdate = true;
       }
     },
-    update: ({ dt, stage, camera }) => {
+    update: ({ dt, elapsed, stage, camera }) => {
       const target = stage.sixthCardWipeProgress;
       smoothBlink =
         target >= 0.9995 && smoothBlink > 0.996
@@ -365,6 +368,7 @@ export function createFacePamphletActor(
         liftProgress: stage.sixthCardLiftProgress,
         unfoldProgress: 0,
         flyOffProgress: stage.sixthCardFlyOffProgress,
+        elapsed,
       });
     },
     dispose: () => {

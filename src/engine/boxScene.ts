@@ -35,6 +35,7 @@ import {
 import { createTwoPointsPamphletActor } from './twoPointsPamphletActor';
 import { clamp, damp, nearestAngleTarget } from '@/lib/asciiRamp';
 import { computeTuckTopKinematics } from '@/lib/boxKinematics';
+import { computeCinematicCameraOffset } from '@/lib/constellationTour';
 import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
@@ -492,17 +493,29 @@ export function mountAsciiBoxScene(
     const camPitch = 0.26 + elevRatio * 0.28;
     const camDist = baseCamDist + k.cameraDistanceOffset * 2.4;
     const lookY = 0.04 + elevRatio * 0.26;
+    const camOffset = computeCinematicCameraOffset(stage);
     boxCamPos.set(
-      0,
-      lookY + Math.sin(camPitch) * camDist,
-      Math.cos(camPitch) * camDist
+      camOffset.offsetX * motionScale,
+      lookY + Math.sin(camPitch) * camDist + camOffset.offsetY * motionScale,
+      Math.cos(camPitch) * camDist + camOffset.offsetZ * motionScale
     );
-    boxLookTarget.set(0, lookY, 0);
+    boxLookTarget.set(
+      camOffset.lookX * motionScale,
+      lookY + camOffset.lookY * motionScale,
+      camOffset.lookZ * motionScale
+    );
 
     boxParts.interiorLight.intensity = k.interiorLightIntensity * 0.55;
     boxParts.root.updateMatrixWorld(true);
 
     const journeyU = stage.tenthCardJourneyProgress;
+    const targetFov =
+      35 +
+      camOffset.fovDelta * motionScale * (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1);
+    if (Math.abs(camera.fov - targetFov) > 0.005) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
     if (journeyU > 0.001) {
       darshanPamphlet.trayRestAnchor.getWorldPosition(trayDarshanWorld);
       computeDarshanFlightPoint(journeyU, trayDarshanWorld, darshanPoint);
@@ -570,16 +583,16 @@ export function mountAsciiBoxScene(
     }
     camera.updateMatrixWorld(true);
 
-    trikalaPamphlet.update({ dt, stage, camera });
-    twoPointsPamphlet.update({ dt, stage, camera });
-    flutePamphlet.update({ dt, stage, camera });
-    thresholdPamphlet.update({ dt, stage, camera });
-    facePamphlet.update({ dt, stage, camera });
+    trikalaPamphlet.update({ dt, elapsed, stage, camera });
+    twoPointsPamphlet.update({ dt, elapsed, stage, camera });
+    flutePamphlet.update({ dt, elapsed, stage, camera });
+    thresholdPamphlet.update({ dt, elapsed, stage, camera });
+    facePamphlet.update({ dt, elapsed, stage, camera });
     duskPamphlet.update({ dt, elapsed, stage, camera });
     legPamphlet.update({ dt, elapsed, stage, camera });
-    lotusPamphlet.update({ dt, stage, camera });
+    lotusPamphlet.update({ dt, elapsed, stage, camera });
     darshanPamphlet.update({ dt, elapsed, stage, camera });
-    deviPamphlet.update({ dt, stage, camera });
+    deviPamphlet.update({ dt, elapsed, stage, camera });
     trikalaPamphlet.group.updateMatrixWorld(true);
     twoPointsPamphlet.group.updateMatrixWorld(true);
     flutePamphlet.group.updateMatrixWorld(true);
@@ -723,27 +736,25 @@ export function mountAsciiBoxScene(
 
     onStageChange?.(stage);
 
+    const constellationActive = stage.tenthCardJourneyProgress < 0.65;
     trikalaPamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && stage.pamphletFlyOffProgress < 0.99;
+      stage.boxOpenProgress > 0.01 && constellationActive;
     twoPointsPamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && stage.secondFlyOffProgress < 0.99;
+      stage.boxOpenProgress > 0.01 && constellationActive;
     flutePamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && stage.thirdFlyOffProgress < 0.99;
+      stage.boxOpenProgress > 0.01 && constellationActive;
     deviPamphlet.group.visible =
-      stage.boxOpenProgress > 0.01 && stage.fourthFlyOffProgress < 0.99;
+      stage.boxOpenProgress > 0.01 && constellationActive;
     thresholdPamphlet.group.visible =
-      stage.fourthLiftProgress > 0.05 && stage.fifthCardFlyOffProgress < 0.99;
+      stage.fourthLiftProgress > 0.05 && constellationActive;
     facePamphlet.group.visible =
-      stage.fifthCardLiftProgress > 0.05 && stage.sixthCardFlyOffProgress < 0.99;
+      stage.fifthCardLiftProgress > 0.05 && constellationActive;
     duskPamphlet.group.visible =
-      stage.sixthCardLiftProgress > 0.05 &&
-      stage.seventhCardFlyOffProgress < 0.99;
+      stage.sixthCardLiftProgress > 0.05 && constellationActive;
     legPamphlet.group.visible =
-      stage.seventhCardLiftProgress > 0.05 &&
-      stage.eighthCardFlyOffProgress < 0.99;
+      stage.seventhCardLiftProgress > 0.05 && constellationActive;
     lotusPamphlet.group.visible =
-      stage.eighthCardLiftProgress > 0.05 &&
-      stage.ninthCardFlyOffProgress < 0.99;
+      stage.eighthCardLiftProgress > 0.05 && constellationActive;
     darshanPamphlet.group.visible = stage.ninthCardLiftProgress > 0.05;
     motesBundle.group.visible = stage.boxOpenProgress > 0.04;
     motesBundle.material.opacity = stage.boxOpenProgress * 0.45;

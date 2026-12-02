@@ -7,6 +7,7 @@ import {
   DUSK_POEM_LINES,
 } from '@/lib/duskPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -330,6 +331,7 @@ export function createDuskPamphletActor(
       exitPitch: 0.25,
       exitYaw: -0.32,
     },
+    constellationSlot: CONSTELLATION_SLOTS.dusk,
   });
 
   let smoothVeil = 0;
@@ -363,6 +365,7 @@ export function createDuskPamphletActor(
         liftProgress: stage.seventhCardLiftProgress,
         unfoldProgress: 0,
         flyOffProgress: stage.seventhCardFlyOffProgress,
+        elapsed,
       });
     },
     dispose: () => {

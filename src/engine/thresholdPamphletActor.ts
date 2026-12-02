@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp } from '@/lib/asciiRamp';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import {
   THRESHOLD_CARD_SIZE,
   THRESHOLD_DIMENSIONS,
@@ -26,6 +27,7 @@ export interface ThresholdPamphletActor {
   setPoemFont: (fontFamily: string) => void;
   update: (params: {
     dt: number;
+    elapsed: number;
     stage: ScrollStageState;
     camera: THREE.PerspectiveCamera;
   }) => void;
@@ -399,6 +401,7 @@ export function createThresholdPamphletActor(
       exitPitch: 0.25,
       exitYaw: 0.32,
     },
+    constellationSlot: CONSTELLATION_SLOTS.threshold,
   });
 
   let smoothAperture = 0;
@@ -414,7 +417,7 @@ export function createThresholdPamphletActor(
         backMap.needsUpdate = true;
       }
     },
-    update: ({ dt, stage, camera }) => {
+    update: ({ dt, elapsed, stage, camera }) => {
       const target = stage.fifthCardFlipProgress;
       smoothAperture =
         target >= 0.9995 && smoothAperture > 0.996
@@ -436,6 +439,7 @@ export function createThresholdPamphletActor(
         unfoldProgress: 0,
         flyOffProgress: stage.fifthCardFlyOffProgress,
         flipAngle: 0,
+        elapsed,
       });
     },
     dispose: () => {

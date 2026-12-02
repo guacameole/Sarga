@@ -185,7 +185,7 @@ function createStarTexture(size = 64): THREE.CanvasTexture {
   return tex;
 }
 
-const STAR_COUNT = 190;
+const STAR_COUNT = 230;
 
 const MOOD_DEFAULT = new THREE.Color('#2d3e84');
 const MOOD_TRIKALA = new THREE.Color('#8a6832');
@@ -314,9 +314,9 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
   const starPositions = new Float32Array(STAR_COUNT * 3);
   const starColors = new Float32Array(STAR_COUNT * 3);
   const starMeta = Array.from({ length: STAR_COUNT }, (_, i) => {
-    const z = -4.2 - rng() * 5.4;
-    const x = (rng() - 0.5) * 19.5;
-    const y = (rng() - 0.5) * 13.5;
+    const z = -4.2 - rng() * 6.0;
+    const x = (rng() - 0.5) * 26.0;
+    const y = (rng() - 0.5) * 17.0;
     starPositions[i * 3] = x;
     starPositions[i * 3 + 1] = y;
     starPositions[i * 3 + 2] = z;
@@ -442,7 +442,7 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
         const glow =
           s.minGlow +
           (1 - s.minGlow) *
-            (0.5 + 0.5 * Math.sin(elapsed * s.twinkleSpeed * motionScale + s.phase));
+          (0.5 + 0.5 * Math.sin(elapsed * s.twinkleSpeed * motionScale + s.phase));
         starColors[i * 3] = s.baseR * glow;
         starColors[i * 3 + 1] = s.baseG * glow;
         starColors[i * 3 + 2] = s.baseB * glow;

@@ -7,6 +7,7 @@ import {
   LOTUS_POEM_LINES,
 } from '@/lib/lotusPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -25,6 +26,7 @@ export interface LotusPamphletActor {
   setPoemFont: (fontFamily: string) => void;
   update: (params: {
     dt: number;
+    elapsed: number;
     stage: ScrollStageState;
     camera: THREE.PerspectiveCamera;
   }) => void;
@@ -328,6 +330,7 @@ export function createLotusPamphletActor(
       exitPitch: 0.25,
       exitYaw: -0.32,
     },
+    constellationSlot: CONSTELLATION_SLOTS.lotus,
   });
 
   let smoothRip = 0;
@@ -342,7 +345,7 @@ export function createLotusPamphletActor(
         backMap.needsUpdate = true;
       }
     },
-    update: ({ dt, stage, camera }) => {
+    update: ({ dt, elapsed, stage, camera }) => {
       const target = stage.ninthCardRipProgress;
       smoothRip =
         target >= 0.9995 && smoothRip > 0.996
@@ -361,6 +364,7 @@ export function createLotusPamphletActor(
         liftProgress: stage.ninthCardLiftProgress,
         unfoldProgress: 0,
         flyOffProgress: stage.ninthCardFlyOffProgress,
+        elapsed,
       });
     },
     dispose: () => {

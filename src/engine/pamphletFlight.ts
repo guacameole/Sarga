@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createTimeline } from 'animejs';
 import { clamp } from '@/lib/asciiRamp';
+import type { ConstellationSlot } from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 
 export interface PamphletFlyOffSpec {
@@ -28,6 +29,7 @@ export interface PamphletFlightOptions {
   flutterRoll?: number;
   settledRoll?: number;
   flyOff?: Partial<PamphletFlyOffSpec>;
+  constellationSlot?: ConstellationSlot;
 }
 
 export interface PamphletFlightRig {
@@ -41,6 +43,7 @@ export interface PamphletFlightRig {
     readPanProgress?: number;
     flyOffProgress: number;
     flipAngle?: number;
+    elapsed?: number;
   }) => void;
   dispose: () => void;
 }
@@ -77,6 +80,7 @@ export function createPamphletFlightRig(
     flutterRoll = 0.14,
     settledRoll = -0.014,
     flyOff: flyOffOverride,
+    constellationSlot,
   } = options;
   const flyOff: PamphletFlyOffSpec = { ...DEFAULT_FLY_OFF, ...flyOffOverride };
 
@@ -170,6 +174,11 @@ export function createPamphletFlightRig(
   const flyOffEuler = new THREE.Euler();
   const flyOffQuat = new THREE.Quaternion();
   const flipQuat = new THREE.Quaternion();
+  const readingPos = new THREE.Vector3();
+  const constellationPos = new THREE.Vector3();
+  const readingQuat = new THREE.Quaternion();
+  const constellationEuler = new THREE.Euler();
+  const constellationQuat = new THREE.Quaternion();
   const Z_AXIS = new THREE.Vector3(0, 0, 1);
 
   return {
@@ -183,9 +192,13 @@ export function createPamphletFlightRig(
       readPanProgress = 0,
       flyOffProgress,
       flipAngle = 0,
+      elapsed = 0,
     }) => {
       flightTimeline.seek(liftProgress * flightTimeline.duration);
-      flyOffTimeline.seek(flyOffProgress * flyOffTimeline.duration);
+      const orbitActive = Boolean(constellationSlot);
+      flyOffTimeline.seek(
+        (orbitActive ? 0 : flyOffProgress) * flyOffTimeline.duration
+      );
 
       trayRestAnchor.getWorldPosition(trayWorldPos);
       trayRestAnchor.getWorldQuaternion(trayWorldQuat);
@@ -211,8 +224,8 @@ export function createPamphletFlightRig(
         unfoldedScale,
         unfoldProgress
       );
-      const currentScale =
-        (1 + (arrivedScale - 1) * flightState.scaleMix) * flyOffState.scaleMul;
+      const readScale = 1 + (arrivedScale - 1) * flightState.scaleMix;
+      const currentScale = readScale * (orbitActive ? 1 : flyOffState.scaleMul);
 
       // For tall unfolded pamphlets, zoom to a comfortable reading size:
       // immediately after unfolding frame the top-middle portion (top margin at +0.44 * visH),
@@ -228,39 +241,91 @@ export function createPamphletFlightRig(
         .copy(camera.position)
         .addScaledVector(camForward, flightDistance);
 
-      object.position.lerpVectors(trayWorldPos, screenTargetPos, flightState.flyMix);
-      object.position.y += flightState.flutterY;
-      object.position.x += flightState.flutterX;
+      readingPos.lerpVectors(trayWorldPos, screenTargetPos, flightState.flyMix);
+      readingPos.y += flightState.flutterY;
+      readingPos.x += flightState.flutterX;
 
-      object.position
-        .addScaledVector(camRight, visW * flyOffState.rightFrac)
-        .addScaledVector(camUp, panOffsetUp + visH * flyOffState.upFrac)
-        .addScaledVector(camForward, flyOffState.backZ + Math.abs(Math.sin(flipAngle)) * 0.16);
+      readingPos
+        .addScaledVector(camRight, orbitActive ? 0 : visW * flyOffState.rightFrac)
+        .addScaledVector(
+          camUp,
+          panOffsetUp + (orbitActive ? 0 : visH * flyOffState.upFrac)
+        )
+        .addScaledVector(
+          camForward,
+          (orbitActive ? 0 : flyOffState.backZ) +
+            Math.abs(Math.sin(flipAngle)) * 0.16
+        );
 
       faceCamQuat.multiplyQuaternions(camera.quaternion, faceCamOffset);
-      object.quaternion.slerpQuaternions(
+      readingQuat.slerpQuaternions(
         trayWorldQuat,
         faceCamQuat,
         flightState.orientMix
       );
       flutterEuler.set(flightState.flutterPitch, 0, flightState.flutterRoll);
       flutterQuat.setFromEuler(flutterEuler);
-      object.quaternion.multiply(flutterQuat);
+      readingQuat.multiply(flutterQuat);
 
       if (Math.abs(flipAngle) > 1e-4) {
         flipQuat.setFromAxisAngle(Z_AXIS, flipAngle);
-        object.quaternion.multiply(flipQuat);
+        readingQuat.multiply(flipQuat);
       }
 
-      flyOffEuler.set(flyOffState.pitch, flyOffState.yaw, flyOffState.roll);
-      flyOffQuat.setFromEuler(flyOffEuler);
-      object.quaternion.multiply(flyOffQuat);
+      if (!orbitActive) {
+        flyOffEuler.set(flyOffState.pitch, flyOffState.yaw, flyOffState.roll);
+        flyOffQuat.setFromEuler(flyOffEuler);
+        readingQuat.multiply(flyOffQuat);
+      }
 
-      object.scale.setScalar(currentScale);
+      let finalEmissive = 0.04 + flightState.orientMix * 0.14;
 
-      const emissiveIntensity = 0.04 + flightState.orientMix * 0.14;
+      if (constellationSlot && flyOffProgress > 0.001) {
+        const f = clamp(flyOffProgress, 0, 1);
+        const orbitMix = f * f * (3 - 2 * f);
+        const aspectWidthScale = clamp(camera.aspect / 1.15, 0.5, 1.05);
+        const idleBob =
+          Math.sin(elapsed * 0.9 + constellationSlot.phase) * 0.055 * orbitMix;
+        const arcLift = Math.sin(orbitMix * Math.PI) * 0.34;
+
+        constellationPos.set(
+          constellationSlot.x * aspectWidthScale,
+          constellationSlot.y + idleBob,
+          constellationSlot.z
+        );
+        object.position.lerpVectors(readingPos, constellationPos, orbitMix);
+        object.position.y += arcLift;
+
+        constellationEuler.set(
+          Math.PI * 0.5 + constellationSlot.pitch,
+          constellationSlot.yaw +
+            Math.sin(elapsed * 0.5 + constellationSlot.phase) * 0.04 * orbitMix,
+          constellationSlot.roll
+        );
+        constellationQuat.setFromEuler(constellationEuler);
+        if (Math.abs(flipAngle) > 1e-4) {
+          flipQuat.setFromAxisAngle(Z_AXIS, flipAngle);
+          constellationQuat.multiply(flipQuat);
+        }
+        object.quaternion.slerpQuaternions(
+          readingQuat,
+          constellationQuat,
+          orbitMix
+        );
+
+        const targetConstellationScale = unfoldedDepth > 2.0 ? 0.16 : 0.21;
+        object.scale.setScalar(
+          THREE.MathUtils.lerp(readScale, targetConstellationScale, orbitMix)
+        );
+        finalEmissive = THREE.MathUtils.lerp(finalEmissive, 0.048, orbitMix);
+      } else {
+        object.position.copy(readingPos);
+        object.quaternion.copy(readingQuat);
+        object.scale.setScalar(currentScale);
+      }
+
       for (const mat of materials) {
-        mat.emissiveIntensity = emissiveIntensity;
+        mat.emissiveIntensity = finalEmissive;
       }
     },
     dispose: () => {

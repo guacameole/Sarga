@@ -11,6 +11,7 @@ import {
   TWO_POINTS_POEM_LINES,
 } from '@/lib/twoPointsPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import {
   buildCardSlabGeometry,
   createPamphletFlightRig,
@@ -32,6 +33,7 @@ export interface TwoPointsPamphletActor {
   setPoemFont: (fontFamily: string) => void;
   update: (params: {
     dt: number;
+    elapsed: number;
     stage: ScrollStageState;
     camera: THREE.PerspectiveCamera;
   }) => void;
@@ -412,6 +414,7 @@ export function createTwoPointsPamphletActor(
       exitPitch: 0.26,
       exitYaw: 0.34,
     },
+    constellationSlot: CONSTELLATION_SLOTS.twoPoints,
   });
 
   let smoothTurn = 0;
@@ -432,7 +435,7 @@ export function createTwoPointsPamphletActor(
         backMap.needsUpdate = true;
       }
     },
-    update: ({ dt, stage, camera }) => {
+    update: ({ dt, elapsed, stage, camera }) => {
       const target = stage.secondFlipProgress;
       smoothTurn =
         target >= 0.9995 && smoothTurn > 0.996
@@ -454,6 +457,7 @@ export function createTwoPointsPamphletActor(
         unfoldProgress: 0,
         flyOffProgress: stage.secondFlyOffProgress,
         flipAngle,
+        elapsed,
       });
     },
     dispose: () => {

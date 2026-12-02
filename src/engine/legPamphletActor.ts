@@ -7,6 +7,7 @@ import {
   LEG_POEM_LINES,
 } from '@/lib/legPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import { createSeededPrng } from '@/lib/trikalaPamphletData';
 import {
   buildCardSlabGeometry,
@@ -330,6 +331,7 @@ export function createLegPamphletActor(
       exitPitch: 0.25,
       exitYaw: 0.32,
     },
+    constellationSlot: CONSTELLATION_SLOTS.leg,
   });
 
   let smoothPart = 0;
@@ -363,6 +365,7 @@ export function createLegPamphletActor(
         liftProgress: stage.eighthCardLiftProgress,
         unfoldProgress: 0,
         flyOffProgress: stage.eighthCardFlyOffProgress,
+        elapsed,
       });
     },
     dispose: () => {

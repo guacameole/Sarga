@@ -17,6 +17,7 @@ import {
   roughenTrikalaEdge,
 } from '@/lib/trikalaPamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import { buildCardSlabGeometry, createPamphletFlightRig } from './pamphletFlight';
 
 export interface TrikalaFonts {
@@ -33,6 +34,7 @@ export interface TrikalaPamphletActor {
   setFonts: (fonts: TrikalaFonts) => void;
   update: (params: {
     dt: number;
+    elapsed: number;
     stage: ScrollStageState;
     camera: THREE.PerspectiveCamera;
   }) => void;
@@ -539,6 +541,7 @@ export function createTrikalaPamphletActor(
     foldedDepth: upperDepth,
     unfoldedDepth: fullDepth,
     readWindowDepth: 1.18,
+    constellationSlot: CONSTELLATION_SLOTS.trikala,
   });
 
   let smoothUnfold = 0;
@@ -559,7 +562,7 @@ export function createTrikalaPamphletActor(
         letterMap.needsUpdate = true;
       }
     },
-    update: ({ dt, stage, camera }) => {
+    update: ({ dt, elapsed, stage, camera }) => {
       smoothUnfold = damp(smoothUnfold, stage.pamphletUnfoldProgress, 7.5, dt);
       const unfoldMix = clamp(smoothUnfold, 0, 1);
 
@@ -585,6 +588,7 @@ export function createTrikalaPamphletActor(
         unfoldProgress: unfoldMix,
         readPanProgress: stage.pamphletReadPanProgress,
         flyOffProgress: stage.pamphletFlyOffProgress,
+        elapsed,
       });
     },
     dispose: () => {

@@ -8,6 +8,7 @@ import {
   FLUTE_SKETCH_DATA,
 } from '@/lib/flutePamphletData';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
+import { CONSTELLATION_SLOTS } from '@/lib/constellationTour';
 import {
   buildCardSlabGeometry,
   createPamphletFlightRig,
@@ -26,6 +27,7 @@ export interface FlutePamphletActor {
   setPoemFont: (fontFamily: string) => void;
   update: (params: {
     dt: number;
+    elapsed: number;
     stage: ScrollStageState;
     camera: THREE.PerspectiveCamera;
   }) => void;
@@ -590,6 +592,7 @@ export function createFlutePamphletActor(
       exitPitch: 0.26,
       exitYaw: -0.34,
     },
+    constellationSlot: CONSTELLATION_SLOTS.flute,
   });
 
   let smoothWipe = 0;
@@ -605,7 +608,7 @@ export function createFlutePamphletActor(
         backMap.needsUpdate = true;
       }
     },
-    update: ({ dt, stage, camera }) => {
+    update: ({ dt, elapsed, stage, camera }) => {
       const target = stage.thirdWipeProgress;
       smoothWipe =
         target >= 0.9995 && smoothWipe > 0.996
@@ -625,6 +628,7 @@ export function createFlutePamphletActor(
         liftProgress: stage.thirdLiftProgress,
         unfoldProgress: 0,
         flyOffProgress: stage.thirdFlyOffProgress,
+        elapsed,
       });
     },
     dispose: () => {
