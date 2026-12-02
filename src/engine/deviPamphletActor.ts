@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { clamp, damp } from '@/lib/asciiRamp';
 import {
+  DARSHAN_PALETTE,
+} from '@/lib/darshanPamphletData';
+import {
   DEVI_DIMENSIONS,
   DEVI_INK_ALPHAS,
   DEVI_INK_RGB,
@@ -88,77 +91,71 @@ function buildTornKraftPolygon(
   for (let i = 0; i <= topSteps; i++) {
     const u = i / topSteps;
     const x = x0 + (x1 - x0) * u;
-    const wave = Math.sin(u * 13 + 0.5) * 6.5 + (rnd() - 0.5) * 11;
+    const wave = Math.sin(u * 14 + 0.6) * 8 + (rnd() - 0.5) * 14;
     pts.push([x, y0 + wave]);
   }
   for (let i = 1; i <= sideSteps; i++) {
     const u = i / sideSteps;
     const y = y0 + (y1 - y0) * u;
-    const wave = (rnd() - 0.5) * 10;
+    const wave = (rnd() - 0.5) * 12;
     pts.push([x1 + wave, y]);
   }
   for (let i = topSteps - 1; i >= 0; i--) {
     const u = i / topSteps;
     const x = x0 + (x1 - x0) * u;
-    const wave = Math.cos(u * 11 + 1.1) * 7.5 + (rnd() - 0.5) * 12;
+    const wave = Math.cos(u * 11 + 1.2) * 9 + (rnd() - 0.5) * 15;
     pts.push([x, y1 + wave]);
   }
   for (let i = sideSteps - 1; i >= 1; i--) {
     const u = i / sideSteps;
     const y = y0 + (y1 - y0) * u;
-    const wave = (rnd() - 0.5) * 10;
+    const wave = (rnd() - 0.5) * 12;
     pts.push([x0 + wave, y]);
   }
   return pts;
 }
 
 /**
- * Paints the Devi front cover matching Trikala & Darshan:
- * clean matte charcoal cardstock with hairline crease highlights, torn warm
- * brown kraft strip with deckled fibers, and crisp white "Devi / देवी" ink.
+ * Paints the Devi sealed outer cover using the exact same charcoal cardstock,
+ * torn natural warm brown kraft strip, cotton fibers, and crisp white ink
+ * calligraphy ("Devi / देवी") styling as the Darshan cover.
  */
 function paintCoverCanvas(
   ctx: CanvasRenderingContext2D,
   fonts: TrikalaFonts
 ): void {
-  const rnd = createSeededPrng(7104);
+  const rnd = createSeededPrng(9217);
 
   ctx.clearRect(0, 0, COVER_W, COVER_H);
 
-  // Dark matte cardstock base (#242427 -> #19191b)
+  // Dark matte cardstock base matching Darshan (#242427 -> #17171a)
   const cardGrad = ctx.createLinearGradient(0, 0, COVER_W, COVER_H);
-  cardGrad.addColorStop(0, DEVI_PALETTE.card[0]);
-  cardGrad.addColorStop(1, DEVI_PALETTE.card[1]);
+  cardGrad.addColorStop(0, DARSHAN_PALETTE.card[0]);
+  cardGrad.addColorStop(1, DARSHAN_PALETTE.card[1]);
   ctx.fillStyle = cardGrad;
   ctx.fillRect(0, 0, COVER_W, COVER_H);
 
-  // Fine matte cardstock grain matching Trikala
-  for (let i = 0; i < 6500; i++) {
-    const shade = rnd() > 0.5 ? 255 : 0;
-    ctx.fillStyle = `rgba(${shade},${shade},${shade},${rnd() * 0.035})`;
-    ctx.fillRect(rnd() * COVER_W, rnd() * COVER_H, 1 + rnd(), 1 + rnd());
-  }
-
-  // Subtle inward fold score marks & card rim highlight matching Darshan
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.048)';
+  // Fine horizontal & center hairline score marks matching Darshan folder cover
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(0, COVER_H * 0.5);
   ctx.lineTo(COVER_W, COVER_H * 0.5);
-  ctx.moveTo(COVER_W * 0.54, 0);
-  ctx.lineTo(COVER_W * 0.54, COVER_H);
+  ctx.moveTo(COVER_W * 0.58, 0);
+  ctx.lineTo(COVER_W * 0.58, COVER_H);
   ctx.stroke();
 
+  // Subtle card edge rim highlight
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 3;
   ctx.strokeRect(1.5, 1.5, COVER_W - 3, COVER_H - 3);
 
-  // Clean torn brown kraft rectangular strip framed warmly by dark cardstock margin
-  const kx0 = Math.round(COVER_W * 0.165);
-  const kx1 = Math.round(COVER_W * 0.835);
-  const ky0 = Math.round(COVER_H * 0.16);
-  const ky1 = Math.round(COVER_H * 0.84);
-  const poly = buildTornKraftPolygon(kx0, ky0, kx1, ky1, 7104);
+  // Torn warm brown kraft rectangular patch (richer Darshan brown tuned for box-front key light)
+  const kx0 = Math.round(COVER_W * 0.14);
+  const kx1 = Math.round(COVER_W * 0.86);
+  const ky0 = Math.round(COVER_H * 0.14);
+  const ky1 = Math.round(COVER_H * 0.86);
+  const poly = buildTornKraftPolygon(kx0, ky0, kx1, ky1, 4401);
 
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
@@ -166,14 +163,14 @@ function paintCoverCanvas(
   ctx.shadowOffsetX = 2;
   ctx.shadowOffsetY = 5;
   const kraftGrad = ctx.createLinearGradient(kx0, ky0, kx1, ky1);
-  kraftGrad.addColorStop(0, DEVI_PALETTE.kraft[0]);
-  kraftGrad.addColorStop(1, DEVI_PALETTE.kraft[1]);
+  kraftGrad.addColorStop(0, '#aa9679');
+  kraftGrad.addColorStop(1, '#917d60');
   ctx.fillStyle = kraftGrad;
   tracePolygon(ctx, poly);
   ctx.fill();
   ctx.restore();
 
-  // Kraft paper fibers & deckled white cotton tear edge matching Trikala & Darshan
+  // Organic fibers & deckled white cotton tear edge matching Darshan
   ctx.save();
   tracePolygon(ctx, poly);
   ctx.clip();
@@ -203,7 +200,7 @@ function paintCoverCanvas(
 
   ctx.lineJoin = 'round';
   tracePolygon(ctx, poly);
-  ctx.strokeStyle = 'rgba(236, 222, 198, 0.52)';
+  ctx.strokeStyle = 'rgba(236, 222, 198, 0.45)';
   ctx.lineWidth = 9;
   ctx.stroke();
   ctx.strokeStyle = 'rgba(116, 98, 76, 0.34)';
@@ -211,36 +208,40 @@ function paintCoverCanvas(
   ctx.stroke();
   ctx.restore();
 
-  // Crisp white ink calligraphy: "Devi" with trailing flourish + "देवी" below right
+  // Crisp white ink calligraphy matching Darshan font weight & clean stroke placement
   ctx.save();
-  ctx.fillStyle = '#fbfaf6';
-  ctx.strokeStyle = '#fbfaf6';
+  ctx.fillStyle = DARSHAN_PALETTE.coverInk;
+  ctx.strokeStyle = DARSHAN_PALETTE.coverInk;
   ctx.shadowColor = 'rgba(255, 255, 255, 0.32)';
   ctx.shadowBlur = 2.6;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
 
+  const titlePx = 212;
   const titleX = COVER_W * 0.49;
-  const titleY = COVER_H * 0.55;
-  ctx.font = `164px ${fonts.latin}`;
+  const titleY = COVER_H * 0.56;
+  ctx.font = `${titlePx}px ${fonts.latin}`;
   ctx.fillText('Devi', titleX, titleY);
 
-  ctx.lineWidth = 2.4;
+  const metrics = ctx.measureText('Devi');
+  const tailStartX = titleX + metrics.width * 0.48;
+  const tailStartY = titleY - titlePx * 0.045;
+  ctx.lineWidth = 2.8;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(COVER_W * 0.555, COVER_H * 0.536);
+  ctx.moveTo(tailStartX, tailStartY);
   ctx.quadraticCurveTo(
-    COVER_W * 0.645,
-    COVER_H * 0.508,
-    COVER_W * 0.728,
-    COVER_H * 0.466
+    tailStartX + 115,
+    tailStartY - 22,
+    tailStartX + 225,
+    tailStartY - 62
   );
   ctx.stroke();
 
   ctx.textAlign = 'left';
-  ctx.font = `40px ${fonts.deva}`;
-  ctx.fillStyle = 'rgba(251, 250, 246, 0.92)';
-  ctx.fillText('देवी', COVER_W * 0.528, COVER_H * 0.642);
+  ctx.font = `56px ${fonts.deva}`;
+  ctx.fillStyle = 'rgba(251, 250, 246, 0.94)';
+  ctx.fillText('देवी', COVER_W * 0.525, COVER_H * 0.675);
   ctx.restore();
 }
 
