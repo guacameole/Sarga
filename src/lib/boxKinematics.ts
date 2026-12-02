@@ -83,7 +83,7 @@ export function computeTuckTopKinematics(progress: number): TuckTopKinematics {
   const p = normalizeProgress(progress);
 
   // C1-continuous rear lid swing: lifts gently to ~0.38 rad during untuck (0..0.28),
-  // then opens completely backward to 2.42 rad (~139 deg) without pausing at the boundary.
+  // then opens completely backwards to 3.36 rad (~193 deg) lying wide behind the rear hinge.
   const lidHingeAngleRad =
     p <= UNTUCK_END
       ? untuckLidAngleAndSlope(p).angle
@@ -91,12 +91,12 @@ export function computeTuckTopKinematics(progress: number): TuckTopKinematics {
           (p - UNTUCK_END) / (1 - UNTUCK_END),
           0.38,
           LID_MID_SLOPE * (1 - UNTUCK_END),
-          2.42,
+          3.36,
           0
         );
 
   // Keep the front flap nearly world-vertical while lifting inside the front
-  // wall, then C1-smoothly sweep forward to -1.05 rad at 0.28 and settle to -1.42 rad.
+  // wall, then C1-smoothly sweep forward to -1.05 rad at 0.28 and settle to -1.56 rad.
   let frontFlapAngleRad: number;
   if (p <= FLAP_SWEEP_START) {
     frontFlapAngleRad = -1.6 - TUCK_COMPENSATION * lidHingeAngleRad;
@@ -111,7 +111,7 @@ export function computeTuckTopKinematics(progress: number): TuckTopKinematics {
     );
   } else {
     const swingT = smoothstep((p - UNTUCK_END) / (1 - UNTUCK_END));
-    frontFlapAngleRad = lerp(-1.05, -1.42, swingT);
+    frontFlapAngleRad = lerp(-1.05, -1.56, swingT);
   }
 
   // Keep side wings folded inside the walls (>= pi/2) until lifted clear of
@@ -148,7 +148,7 @@ export function computeTuckTopKinematics(progress: number): TuckTopKinematics {
     lidHingeAngleRad,
     frontFlapAngleRad,
     sideWingFoldRad,
-    boxTiltPitchRad: 0.3 * swingPhase,
+    boxTiltPitchRad: 0.22 * swingPhase,
     cameraDistanceOffset: 0.45 * swingPhase,
     cameraElevationOffset: 0.42 * swingPhase,
     interiorLightIntensity: 1.4 * swingPhase,

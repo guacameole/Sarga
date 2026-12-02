@@ -234,6 +234,8 @@ export function createRibbonActor(
     sheenRoughness: 0.55,
     sheenColor: new THREE.Color('#da2834'),
     envMapIntensity: 0.14,
+    transparent: true,
+    depthWrite: true,
     side: THREE.DoubleSide,
   });
 
@@ -544,11 +546,11 @@ export function createRibbonActor(
     }) => {
       const targetUnwrap = stage.ribbonUnwrapProgress;
       smoothUnwrap =
-        targetUnwrap >= 0.9995 && smoothUnwrap > 0.996
+        targetUnwrap >= 0.9995 && smoothUnwrap > 0.985
           ? 1
           : targetUnwrap <= 0.0005 && smoothUnwrap < 0.002
             ? 0
-            : damp(smoothUnwrap, targetUnwrap, 6.2, dt);
+            : damp(smoothUnwrap, targetUnwrap, 11.5, dt);
 
       const targetGuide = stage.ribbonGuideProgress;
       smoothGuide =
@@ -665,6 +667,7 @@ export function createRibbonActor(
         return;
       }
 
+      satinMat.opacity = 1;
       const inBoxRegion = stage.tenthCardJourneyProgress < 0.05;
       bandMesh.receiveShadow = inBoxRegion;
       bandMesh.castShadow = inBoxRegion;
@@ -686,57 +689,59 @@ export function createRibbonActor(
         const visH =
           2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
         const visW = visH * camera.aspect;
-        const orbitX = Math.max(1.95, visW * 0.44);
+        const orbitX = Math.max(2.22, visW * 0.5);
         const pullDown = smoothstep(openingGatherTarget.gatherProgress);
 
-        // Outer halo perimeter strictly outside every burst card & mobile wing edges
+        // Graceful calligraphic spiral lasso sweeping diagonally over & around the sky amphitheater
         gatherCtrlPts[0]
           .copy(anchorWorldPos)
-          .addScaledVector(camRight, -visW * 0.95)
-          .addScaledVector(camUp, 3.25)
-          .addScaledVector(negCamForward, 0.85);
+          .addScaledVector(camRight, -visW * 1.15)
+          .addScaledVector(camUp, 3.85)
+          .addScaledVector(negCamForward, 1.0);
         gatherCtrlPts[1]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(-orbitX * 1.12, 2.52, 0.55));
+          .add(new THREE.Vector3(-orbitX * 1.12, 3.55, -0.35));
         gatherCtrlPts[2]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(0.0, 3.05 * (1 - 0.1 * pullDown), 0.25));
+          .add(new THREE.Vector3(0.35 * orbitX, 3.72 * (1 - 0.14 * pullDown), -0.95));
         gatherCtrlPts[3]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(orbitX * 1.12, 2.38, 0.58));
+          .add(new THREE.Vector3(orbitX * 1.18, 2.75, 0.28));
         gatherCtrlPts[4]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(orbitX * 1.02, 1.08, 1.32));
+          .add(new THREE.Vector3(orbitX * 0.92, 1.05, 1.48));
         gatherCtrlPts[5]
           .copy(anchorWorldPos)
           .add(
             new THREE.Vector3(
-              0.0,
-              0.74 * (1 - 0.3 * pullDown) + 0.2,
-              1.48
+              -0.28 * orbitX,
+              0.78 * (1 - 0.28 * pullDown) + 0.18,
+              1.68
             )
           );
         gatherCtrlPts[6]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(-orbitX * 1.02, 1.1, 1.32));
+          .add(new THREE.Vector3(-orbitX * 1.15, 1.38, 1.18));
         gatherCtrlPts[7]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(-orbitX * 1.08, 2.18, 0.45));
+          .add(new THREE.Vector3(-orbitX * 0.82, 2.85, 0.85));
         gatherCtrlPts[8]
           .copy(anchorWorldPos)
-          .add(new THREE.Vector3(0.32 * orbitX, 2.94, 0.65));
+          .add(new THREE.Vector3(0.48 * orbitX, 3.38, 1.12));
         gatherCtrlPts[9]
           .copy(anchorWorldPos)
-          .addScaledVector(camRight, visW * 1.05)
-          .addScaledVector(camUp, 3.2)
-          .addScaledVector(negCamForward, 0.6);
+          .addScaledVector(camRight, visW * 1.25)
+          .addScaledVector(camUp, 4.15)
+          .addScaledVector(negCamForward, 0.85);
 
         gatherCurve.arcLengthDivisions = 240;
         gatherCurve.updateArcLengths();
 
         const lead = smoothstep(smoothGather);
-        const headPos = clamp(0.12 + lead * 1.14, 0.04, 1);
-        const tailPos = clamp(headPos - 0.32, 0, 0.99);
+        const headRaw = 0.08 + lead * 1.24;
+        const headPos = clamp(headRaw, 0.04, 1);
+        const tailPos = clamp(headRaw - 0.32, 0, 0.995);
+        satinMat.opacity = 1 - smoothstep((lead - 0.88) / 0.11);
 
         extrudeCameraStreamer(
           gatherCurve,
@@ -1303,8 +1308,8 @@ export function createRibbonActor(
         .addScaledVector(camForward, 0.1);
       worldCtrlPts[boxSpiralPts.length + 2]
         .copy(anchorWorldPos)
-        .addScaledVector(camRight, edgeExit.xFrac * visW * 1.15)
-        .addScaledVector(camUp, edgeExit.yFrac * visH * 1.1)
+        .addScaledVector(camRight, edgeExit.xFrac * visW * 1.48)
+        .addScaledVector(camUp, edgeExit.yFrac * visH * 1.38)
         .addScaledVector(camForward, -0.15);
 
       worldCurve.arcLengthDivisions = 240;
@@ -1313,10 +1318,11 @@ export function createRibbonActor(
       const totalCurveLen = worldCurve.getLength();
       // Fraction of full world curve occupied by the box-wrapped loop (`u_tail=0..u_head=wrapSpan`)
       const ribbonFracLen = clamp(localWrapLen / Math.max(0.1, totalCurveLen), 0.12, 0.45);
-      // Tail starts at 0 and glides all the way past (1 - shrinkFrac) off-screen at smoothUnwrap = 1
+      // Translate the full ribbon segment offscreen with zero t=1 vertex clamping and fade tail smoothly
       const glideWidthFactor = 1 - smoothstep((smoothUnwrap - 0.12) / 0.5) * 0.35;
       const activeSpan = ribbonFracLen * glideWidthFactor;
-      const tailStart = smoothUnwrap * (1 - activeSpan * 0.08);
+      const tailStart = smoothUnwrap * (1 - activeSpan);
+      satinMat.opacity = 1 - smoothstep((smoothUnwrap - 0.84) / 0.14);
 
       const wavePhase = smoothUnwrap * 12.0 + elapsed * 4.5;
       const flutterEnv = smoothstep((smoothUnwrap - 0.12) / 0.28);

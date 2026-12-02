@@ -38,10 +38,10 @@ describe('computeTuckTopKinematics', () => {
 
   it('returns exact open pose at progress = 1 and clamps values above 1', () => {
     const expectedOpen: TuckTopKinematics = {
-      lidHingeAngleRad: 2.42,
-      frontFlapAngleRad: -1.42,
+      lidHingeAngleRad: 3.36,
+      frontFlapAngleRad: -1.56,
       sideWingFoldRad: 1.43,
-      boxTiltPitchRad: 0.3,
+      boxTiltPitchRad: 0.22,
       cameraDistanceOffset: 0.45,
       cameraElevationOffset: 0.42,
       interiorLightIntensity: 1.4,

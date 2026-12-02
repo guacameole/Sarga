@@ -72,19 +72,19 @@ function createInteriorMotes(): {
   dispose: () => void;
 } {
   const group = new THREE.Group();
-  const geo = new THREE.SphereGeometry(0.0085, 6, 6);
+  const geo = new THREE.SphereGeometry(0.009, 6, 6);
   const material = new THREE.MeshBasicMaterial({
-    color: '#edd4b2',
+    color: '#ffdf9e',
     transparent: true,
     opacity: 0,
   });
   const motes: InteriorMote[] = [];
 
-  for (let i = 0; i < 8; i++) {
-    const angle = (i / 8) * Math.PI * 2 + 0.35;
-    const radius = 0.24 + (i % 3) * 0.21;
+  for (let i = 0; i < 24; i++) {
+    const angle = (i / 24) * Math.PI * 2 * 1.618 + 0.28;
+    const radius = 0.16 + ((i * 7) % 11) * 0.064;
     const baseX = Math.cos(angle) * radius;
-    const baseZ = Math.sin(angle) * radius * 0.82;
+    const baseZ = Math.sin(angle) * radius * 0.84;
     const mesh = new THREE.Mesh(geo, material);
     mesh.position.set(baseX, -0.1, baseZ);
     group.add(mesh);
@@ -93,8 +93,8 @@ function createInteriorMotes(): {
       mesh,
       baseX,
       baseZ,
-      speed: 0.4 + (i % 4) * 0.09,
-      phase: i * 1.17,
+      speed: 0.34 + (i % 5) * 0.075,
+      phase: i * 0.83,
     });
   }
 
@@ -753,11 +753,11 @@ export function mountAsciiBoxScene(
       },
     });
 
-    openingGlow.update({ elapsed, stage, motionScale });
+    openingGlow.update({ elapsed, stage, motionScale, camera });
 
     const glowSurge =
       stage.boxGlowProgress * (1 - stage.ribbonGatherProgress * 0.8);
-    const moteSpan = 0.56 + glowSurge * 1.45;
+    const moteSpan = 0.6 + glowSurge * 2.1;
     for (const mote of motesBundle.motes) {
       const cycle = ((elapsed * mote.speed * (1 + glowSurge * 1.4) * motionScale + mote.phase) % 1 + 1) % 1;
       mote.mesh.position.x =

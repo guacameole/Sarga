@@ -83,19 +83,19 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-export const OPENING_TRACK_END = 0.088;
-export const DARSHAN_TRACK_START = 0.586;
-export const DARSHAN_TRACK_END = 0.917;
+export const OPENING_TRACK_END = 0.105;
+export const DARSHAN_TRACK_START = 0.591;
+export const DARSHAN_TRACK_END = 0.914;
 const OPENING_VIRTUAL_END = 0.056;
 const DARSHAN_VIRTUAL_START = 0.68;
 const DARSHAN_VIRTUAL_END = 0.895;
 
 /**
- * Maps real scroll track position `s` (across 4200dvh — preserving the crisp normal pace) to virtual `p`:
- * - 0.0000 -> 0.0880 (~370dvh): Unwrap, full lid open + rising golden light, box shake & burst, outer lasso gather
- * - 0.0880 -> 0.5860 (~2092dvh): Keepsakes #1..#9
- * - 0.5860 -> 0.9170 (~1390dvh): Darshan flight, moderate cover, Chakra & reading
- * - 0.9170 -> 1.0000 (~348dvh): Flying crimson ribbon & signature epilogue
+ * Maps real scroll track position `s` (across 4300dvh — crisp normal pace with expanded unhurried opening) to virtual `p`:
+ * - 0.0000 -> 0.1050 (~452dvh): Complete ribbon exit, full backwards lid open + rising golden column, shake & burst, outer lasso gather
+ * - 0.1050 -> 0.5910 (~2090dvh): Keepsakes #1..#9
+ * - 0.5910 -> 0.9140 (~1389dvh): Darshan flight, moderate cover, Chakra & reading
+ * - 0.9140 -> 1.0000 (~370dvh): Flying crimson ribbon & signature epilogue
  */
 function mapTrackToTimeline(s: number): number {
   if (s <= OPENING_TRACK_END) {
@@ -130,15 +130,15 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const s = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
   const p = mapTrackToTimeline(s);
 
-  const ribbonUnwrapProgress = smoothstep((p - 0.001) / 0.009);
-  // Lid opens smoothly to full (0 -> 1.0) while warm cavity light rises, then box shakes & bursts before outer lasso gather
-  const boxOpenProgress = smoothstep((p - 0.008) / 0.015);
-  const boxGlowProgress = smoothstep((p - 0.011) / 0.018);
+  const ribbonUnwrapProgress = smoothstep((p - 0.0008) / 0.0102);
+  // Lid opens completely backward (0 -> 2.92 rad) after ribbon has cleared offscreen, then light swells & shakes box
+  const boxOpenProgress = smoothstep((p - 0.0105) / 0.0125);
+  const boxGlowProgress = smoothstep((p - 0.012) / 0.02);
   const shakeUp = smoothstep((p - 0.027) / 0.0035);
   const shakeDown = 1 - smoothstep((p - 0.0315) / 0.004);
   const boxShakeProgress = clamp(shakeUp * shakeDown, 0, 1);
-  const burstOutProgress = smoothstep((p - 0.031) / 0.007);
-  const ribbonGatherProgress = smoothstep((p - 0.041) / 0.011);
+  const burstOutProgress = smoothstep((p - 0.031) / 0.0095);
+  const ribbonGatherProgress = smoothstep((p - 0.042) / 0.0115);
 
   const pamphletLiftProgress = clamp((p - 0.056) / 0.015, 0, 1);
   const ribbonGuideProgress = clamp((p - 0.078) / 0.03, 0, 1);
@@ -193,7 +193,7 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const signatureRevealProgress = smoothstep((p - 0.942) / 0.034);
 
   const dim0 =
-    smoothstep((p - 0.016) / 0.01) * (1 - smoothstep((p - 0.049) / 0.006));
+    smoothstep((p - 0.018) / 0.01) * (1 - smoothstep((p - 0.05) / 0.0055));
   const dim1 =
     smoothstep((p - 0.063) / 0.009) * (1 - smoothstep((p - 0.12) / 0.009));
   const dim2 =
@@ -221,8 +221,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
     dim10 * 0.4
   );
 
-  const isOpeningBursting = p >= 0.031 && p < 0.041;
-  const isRibbonGathering = p >= 0.041 && p < 0.052;
+  const isOpeningBursting = p >= 0.031 && p < 0.042;
+  const isRibbonGathering = p >= 0.042 && p < 0.0535;
   const isReadingCover = p >= 0.071 && p < 0.082;
   const isReadingLetter = p >= 0.1 && p < 0.121;
   const isReadingSecondFront = p >= 0.146 && p < 0.157;
