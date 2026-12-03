@@ -146,27 +146,44 @@ export function buildBoxAndSpiralTrackPoints(
 }
 
 /**
- * Computes a point along the ascending Epilogue helix rising from below Darshan,
- * spiraling smoothly upward without stalling behind the pamphlet, and delivering
- * both the ribbon spline and camera vertical follow path cleanly to `epilogueCenter`.
+ * Computes a point along the 5-turn 360° Epilogue orbit around Darshan:
+ * emerges from below Darshan (`y - 3.6`), wraps 5 complete 360° revolutions (`10 * PI` rad)
+ * around the unfolded pamphlet, and exits cleanly on the left (`-X`, `+Z` tangent) at `y + 1.48`.
  */
-export function sampleEpilogueHelixPoint(
+export function sampleEpilogueOrbitPoint(
   uOrbit: number,
+  darshanCenter: { x: number; y: number; z: number }
+): { x: number; y: number; z: number } {
+  const t = clamp(uOrbit, 0, 1);
+  const entryMix = smoothstep(clamp(t / 0.12, 0, 1));
+  const yBottom = darshanCenter.y - 3.6;
+  const yOrbit = lerp(darshanCenter.y - 1.38, darshanCenter.y + 1.48, smoothstep(t));
+  const y = lerp(yBottom, yOrbit, entryMix);
+  const radiusX = lerp(1.5, 1.74, entryMix);
+  const radiusZ = lerp(0.95, 1.28, entryMix);
+  // Exactly 5 complete 360° revolutions (-0.5*PI -> 9.5*PI), finishing on left (-X) moving +Z
+  const theta = -0.5 * Math.PI + t * 10 * Math.PI;
+  return {
+    x: darshanCenter.x + Math.sin(theta) * radiusX,
+    y,
+    z: darshanCenter.z + Math.cos(theta) * radiusZ,
+  };
+}
+
+/**
+ * Continues C1-smoothly from the end of `sampleEpilogueOrbitPoint(1)` straight upward
+ * toward the top signature sanctuary, arriving lower-left beneath `sigStart`.
+ */
+export function sampleEpilogueClimbPoint(
+  uClimb: number,
   darshanCenter: { x: number; y: number; z: number },
   epilogueCenter: { x: number; y: number; z: number }
 ): { x: number; y: number; z: number } {
-  const t = clamp(uOrbit, 0, 1);
-  const startY = darshanCenter.y - 3.6;
-  const endY = epilogueCenter.y - 0.72;
-  const y = lerp(startY, endY, smoothstep(t));
-  const radius = lerp(1.62, 1.48, smoothstep(t));
-  // Smooth continuous 0.75-turn ascending spiral ending on the LEFT (-X) directly under sigStart
-  const theta = 0.05 * Math.PI + t * 1.45 * Math.PI;
-  const xBase = lerp(darshanCenter.x, epilogueCenter.x, t);
-  const zBase = lerp(darshanCenter.z, epilogueCenter.z, t);
+  const t = clamp(uClimb, 0, 1);
+  const s = smoothstep(t);
   return {
-    x: xBase + Math.sin(theta) * radius,
-    y,
-    z: zBase + Math.cos(theta) * radius * 0.75,
+    x: lerp(darshanCenter.x - 1.74, epilogueCenter.x - 1.98, s),
+    y: lerp(darshanCenter.y + 1.48, epilogueCenter.y - 0.92, s),
+    z: lerp(darshanCenter.z, epilogueCenter.z + 0.24, s) + Math.sin(t * Math.PI) * 0.42,
   };
 }

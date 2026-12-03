@@ -83,19 +83,19 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-export const OPENING_TRACK_END = 0.105;
-export const DARSHAN_TRACK_START = 0.591;
-export const DARSHAN_TRACK_END = 0.914;
+export const OPENING_TRACK_END = 0.099;
+export const DARSHAN_TRACK_START = 0.558;
+export const DARSHAN_TRACK_END = 0.863;
 const OPENING_VIRTUAL_END = 0.056;
 const DARSHAN_VIRTUAL_START = 0.68;
 const DARSHAN_VIRTUAL_END = 0.895;
 
 /**
- * Maps real scroll track position `s` (across 4300dvh — crisp normal pace with expanded unhurried opening) to virtual `p`:
- * - 0.0000 -> 0.1050 (~452dvh): Complete ribbon exit, full backwards lid open + rising golden column, shake & burst, outer lasso gather
- * - 0.1050 -> 0.5910 (~2090dvh): Keepsakes #1..#9
- * - 0.5910 -> 0.9140 (~1389dvh): Darshan flight, moderate cover, Chakra & reading
- * - 0.9140 -> 1.0000 (~370dvh): Flying crimson ribbon & signature epilogue
+ * Maps real scroll track position `s` (across 4550dvh — generous ceremonial epilogue for 5-turn Darshan orbit + straight-up camera follow) to virtual `p`:
+ * - 0.0000 -> 0.0990 (~450dvh): Complete ribbon exit, full backwards lid open + rising golden column, shake & burst, outer lasso gather
+ * - 0.0990 -> 0.5580 (~2089dvh): Keepsakes #1..#9
+ * - 0.5580 -> 0.8630 (~1388dvh): Darshan flight, moderate cover, Chakra & reading
+ * - 0.8630 -> 1.0000 (~623dvh): 5-rotation orbiting ribbon -> straight-up camera follow -> signature epilogue
  */
 function mapTrackToTimeline(s: number): number {
   if (s <= OPENING_TRACK_END) {
@@ -187,10 +187,11 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const tenthReadPanProgress = smoothstep((p - 0.841) / 0.036);
   const tenthFinaleSettleProgress = smoothstep((p - 0.878) / 0.016);
 
-  // 11th Signature Epilogue: ribbon rises from below, orbits Darshan, climbs straight UP to reveal "Ahammed Yusuf B"
-  const epilogueCameraProgress = smoothstep((p - 0.895) / 0.045);
-  const epilogueRibbonProgress = clamp((p - 0.895) / 0.09, 0, 1);
-  const signatureRevealProgress = smoothstep((p - 0.942) / 0.034);
+  // 11th Signature Epilogue: ribbon emerges from below, orbits Darshan ~5 full 360° rotations (p 0.895..0.942),
+  // THEN camera starts following the ribbon straight UP (p 0.942..0.970) to reveal "Ahammed Yusuf B" (p 0.968..0.988)
+  const epilogueRibbonProgress = clamp((p - 0.895) / 0.093, 0, 1);
+  const epilogueCameraProgress = smoothstep((p - 0.942) / 0.028);
+  const signatureRevealProgress = smoothstep((p - 0.968) / 0.02);
 
   const dim0 =
     smoothstep((p - 0.018) / 0.01) * (1 - smoothstep((p - 0.05) / 0.0055));
@@ -245,8 +246,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const isTenthRibbonTrying = p >= 0.755 && p < 0.797;
   const isTenthChakraOpening = p >= 0.797 && p < 0.839;
   const isReadingTenthLetter = p >= 0.839 && p < 0.895;
-  const isEpilogueFlying = p >= 0.895 && p < 0.976;
-  const isReadingSignature = p >= 0.976 && p < 0.994;
+  const isEpilogueFlying = p >= 0.895 && p < 0.988;
+  const isReadingSignature = p >= 0.988 && p < 0.994;
 
   return {
     scrollProgress: s,

@@ -39,7 +39,6 @@ import { clamp, damp, nearestAngleTarget } from '@/lib/asciiRamp';
 import { computeTuckTopKinematics } from '@/lib/boxKinematics';
 import { computeCinematicCameraOffset } from '@/lib/constellationTour';
 import { computeOpeningCameraOffset } from '@/lib/openingBurst';
-import { sampleEpilogueHelixPoint } from '@/lib/ribbonKinematics';
 import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
@@ -580,24 +579,10 @@ export function mountAsciiBoxScene(
       if (epCamU > 0.001) {
         const epDist =
           camera.aspect < 0.85 ? clamp(3.3 / camera.aspect, 3.8, 6.2) : 4.2;
-        const rawOrbitT = clamp(stage.epilogueRibbonProgress / 0.56, 0, 1);
-        const orbitT = rawOrbitT * rawOrbitT * (3 - 2 * rawOrbitT);
-        const helixFollow = sampleEpilogueHelixPoint(
-          orbitT,
-          DARSHAN_SANCTUARY_CENTER,
-          EPILOGUE_CENTER
-        );
-        const followY = clamp(
-          helixFollow.y,
-          DARSHAN_SANCTUARY_CENTER.y,
-          EPILOGUE_CENTER.y
-        );
-        const topRaw = clamp((stage.epilogueRibbonProgress - 0.5) / 0.14, 0, 1);
-        const settleTopMix = topRaw * topRaw * (3 - 2 * topRaw);
         const targetCamY = THREE.MathUtils.lerp(
-          followY,
+          DARSHAN_SANCTUARY_CENTER.y,
           EPILOGUE_CENTER.y,
-          settleTopMix
+          epCamU
         );
         const targetCamZ = THREE.MathUtils.lerp(
           camera.position.z,
@@ -605,7 +590,7 @@ export function mountAsciiBoxScene(
           epCamU
         );
 
-        // Track strictly vertically straight up with the rising orbiting ribbon head
+        // Wait on Darshan during its 5 full rotations, then follow the rising ribbon straight UP to the signature
         camera.position.set(
           EPILOGUE_CENTER.x + pointerX * 0.14 * motionScale,
           targetCamY + pointerY * 0.09 * motionScale,
