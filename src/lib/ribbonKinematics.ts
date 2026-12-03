@@ -144,3 +144,29 @@ export function buildBoxAndSpiralTrackPoints(
     wrapFractionApprox: (wrappedPts.length - 1) / (points.length - 1),
   };
 }
+
+/**
+ * Computes a point along the ascending Epilogue helix rising from below Darshan,
+ * spiraling smoothly upward without stalling behind the pamphlet, and delivering
+ * both the ribbon spline and camera vertical follow path cleanly to `epilogueCenter`.
+ */
+export function sampleEpilogueHelixPoint(
+  uOrbit: number,
+  darshanCenter: { x: number; y: number; z: number },
+  epilogueCenter: { x: number; y: number; z: number }
+): { x: number; y: number; z: number } {
+  const t = clamp(uOrbit, 0, 1);
+  const startY = darshanCenter.y - 3.6;
+  const endY = epilogueCenter.y - 0.72;
+  const y = lerp(startY, endY, smoothstep(t));
+  const radius = lerp(1.62, 1.48, smoothstep(t));
+  // Smooth continuous 0.75-turn ascending spiral ending on the LEFT (-X) directly under sigStart
+  const theta = 0.05 * Math.PI + t * 1.45 * Math.PI;
+  const xBase = lerp(darshanCenter.x, epilogueCenter.x, t);
+  const zBase = lerp(darshanCenter.z, epilogueCenter.z, t);
+  return {
+    x: xBase + Math.sin(theta) * radius,
+    y,
+    z: zBase + Math.cos(theta) * radius * 0.75,
+  };
+}

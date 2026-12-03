@@ -39,6 +39,7 @@ import { clamp, damp, nearestAngleTarget } from '@/lib/asciiRamp';
 import { computeTuckTopKinematics } from '@/lib/boxKinematics';
 import { computeCinematicCameraOffset } from '@/lib/constellationTour';
 import { computeOpeningCameraOffset } from '@/lib/openingBurst';
+import { sampleEpilogueHelixPoint } from '@/lib/ribbonKinematics';
 import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
@@ -418,9 +419,6 @@ export function mountAsciiBoxScene(
     'centripetal',
     0.5
   );
-  const epMidCamPos = new THREE.Vector3();
-  const epEndCamPos = new THREE.Vector3();
-  const epStartCamPos = new THREE.Vector3();
   const finalLookTarget = new THREE.Vector3();
 
   const prefersReducedMotion =
@@ -520,12 +518,12 @@ export function mountAsciiBoxScene(
     boxCamPos.set(
       camOffset.offsetX * motionScale + openCam.offsetX,
       lookY +
-        Math.sin(camPitch) * camDist +
-        camOffset.offsetY * motionScale +
-        openCam.offsetY,
+      Math.sin(camPitch) * camDist +
+      camOffset.offsetY * motionScale +
+      openCam.offsetY,
       Math.cos(camPitch) * camDist +
-        camOffset.offsetZ * motionScale +
-        openCam.offsetZ
+      camOffset.offsetZ * motionScale +
+      openCam.offsetZ
     );
     boxLookTarget.set(
       camOffset.lookX * motionScale + openCam.lookX,
@@ -540,7 +538,7 @@ export function mountAsciiBoxScene(
     const targetFov =
       35 +
       (camOffset.fovDelta * motionScale + openCam.fovDelta) *
-        (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1);
+      (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1);
     if (Math.abs(camera.fov - targetFov) > 0.005) {
       camera.fov = targetFov;
       camera.updateProjectionMatrix();
@@ -582,22 +580,42 @@ export function mountAsciiBoxScene(
       if (epCamU > 0.001) {
         const epDist =
           camera.aspect < 0.85 ? clamp(3.3 / camera.aspect, 3.8, 6.2) : 4.2;
-        epStartCamPos.copy(camera.position);
-        epMidCamPos.set(1.0, 9.0, -23.5);
-        epEndCamPos.set(
-          EPILOGUE_CENTER.x + pointerX * 0.14 * motionScale,
-          EPILOGUE_CENTER.y + pointerY * 0.09 * motionScale,
-          EPILOGUE_CENTER.z + epDist
+        const rawOrbitT = clamp(stage.epilogueRibbonProgress / 0.56, 0, 1);
+        const orbitT = rawOrbitT * rawOrbitT * (3 - 2 * rawOrbitT);
+        const helixFollow = sampleEpilogueHelixPoint(
+          orbitT,
+          DARSHAN_SANCTUARY_CENTER,
+          EPILOGUE_CENTER
+        );
+        const followY = clamp(
+          helixFollow.y,
+          DARSHAN_SANCTUARY_CENTER.y,
+          EPILOGUE_CENTER.y
+        );
+        const topRaw = clamp((stage.epilogueRibbonProgress - 0.5) / 0.14, 0, 1);
+        const settleTopMix = topRaw * topRaw * (3 - 2 * topRaw);
+        const targetCamY = THREE.MathUtils.lerp(
+          followY,
+          EPILOGUE_CENTER.y,
+          settleTopMix
+        );
+        const targetCamZ = THREE.MathUtils.lerp(
+          camera.position.z,
+          EPILOGUE_CENTER.z + epDist,
+          epCamU
         );
 
-        const invE = 1 - epCamU;
-        camera.position
-          .set(0, 0, 0)
-          .addScaledVector(epStartCamPos, invE * invE)
-          .addScaledVector(epMidCamPos, 2 * invE * epCamU)
-          .addScaledVector(epEndCamPos, epCamU * epCamU);
-
-        finalLookTarget.lerpVectors(darshanPoint, EPILOGUE_CENTER, epCamU);
+        // Track strictly vertically straight up with the rising orbiting ribbon head
+        camera.position.set(
+          EPILOGUE_CENTER.x + pointerX * 0.14 * motionScale,
+          targetCamY + pointerY * 0.09 * motionScale,
+          targetCamZ
+        );
+        finalLookTarget.set(
+          EPILOGUE_CENTER.x,
+          targetCamY,
+          EPILOGUE_CENTER.z
+        );
       }
       camera.lookAt(finalLookTarget);
     } else {
@@ -743,6 +761,7 @@ export function mountAsciiBoxScene(
         progress: stage.tenthRibbonTryProgress,
       },
       epilogueTarget: {
+        darshanAnchor: darshanPamphlet.sanctuaryAnchor,
         centerObj: signatureEpilogue.group,
         sigStartAnchor: signatureEpilogue.sigStartAnchor,
         sigEndAnchor: signatureEpilogue.sigEndAnchor,

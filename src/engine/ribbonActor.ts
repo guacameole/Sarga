@@ -3,6 +3,7 @@ import { clamp, damp } from '@/lib/asciiRamp';
 import {
   buildBoxAndSpiralTrackPoints,
   pickRibbonEdgeExit,
+  sampleEpilogueHelixPoint,
   type RibbonEdgeExit,
 } from '@/lib/ribbonKinematics';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
@@ -51,6 +52,7 @@ export interface RibbonActor {
       progress: number;
     };
     epilogueTarget?: {
+      darshanAnchor: THREE.Object3D;
       centerObj: THREE.Object3D;
       sigStartAnchor: THREE.Object3D;
       sigEndAnchor: THREE.Object3D;
@@ -333,9 +335,9 @@ export function createRibbonActor(
     0.5
   );
 
-  // Reusable 9-station cosmic ribbon flight curve: dances across deep sky then sweeps across "Ahammed Yusuf B"
+  // Reusable 14-station vertical cosmic helix: enters from below Darshan, orbits 360° around it, climbs straight up, then sweeps open "Ahammed Yusuf B"
   const epilogueCtrlPts: THREE.Vector3[] = Array.from(
-    { length: 9 },
+    { length: 14 },
     () => new THREE.Vector3()
   );
   const epilogueCurve = new THREE.CatmullRomCurve3(
@@ -357,6 +359,7 @@ export function createRibbonActor(
     0.5
   );
 
+  const epDarshanPos = new THREE.Vector3();
   const epCenterPos = new THREE.Vector3();
   const epSigStartPos = new THREE.Vector3();
   const epSigEndPos = new THREE.Vector3();
@@ -758,6 +761,7 @@ export function createRibbonActor(
         group.position.set(0, 0, 0);
         group.quaternion.identity();
 
+        epilogueTarget.darshanAnchor.getWorldPosition(epDarshanPos);
         epilogueTarget.centerObj.getWorldPosition(epCenterPos);
         epilogueTarget.sigStartAnchor.getWorldPosition(epSigStartPos);
         epilogueTarget.sigEndAnchor.getWorldPosition(epSigEndPos);
@@ -776,65 +780,56 @@ export function createRibbonActor(
           2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
         const visW = visH * camera.aspect;
 
-        // Graceful right-to-left mid-sky arc in full view -> wide rounded left C-turn -> sweeps open "Ahammed Yusuf B" -> exits upper-right
-        epilogueCtrlPts[0]
-          .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 1.15)
-          .addScaledVector(camUp, visH * 0.38)
-          .addScaledVector(negCamForward, 0.26);
-        epilogueCtrlPts[1]
-          .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 0.32)
-          .addScaledVector(camUp, visH * 0.28)
-          .addScaledVector(negCamForward, 0.34);
-        epilogueCtrlPts[2]
-          .copy(epCenterPos)
-          .addScaledVector(camRight, -visW * 0.32)
-          .addScaledVector(camUp, visH * 0.24)
-          .addScaledVector(negCamForward, 0.34);
-        epilogueCtrlPts[3]
-          .copy(epCenterPos)
-          .addScaledVector(camRight, -visW * 0.62)
-          .addScaledVector(camUp, visH * 0.12)
-          .addScaledVector(negCamForward, 0.26);
-        epilogueCtrlPts[4]
+        // 1. Enter from below Darshan -> continuous upward spiral orbit straight to the upper signature
+        for (let i = 0; i <= 8; i++) {
+          const pt = sampleEpilogueHelixPoint(
+            i / 8,
+            epDarshanPos,
+            epCenterPos
+          );
+          epilogueCtrlPts[i].set(pt.x, pt.y, pt.z);
+        }
+        // 2. Curve cleanly up from left into "Ahammed Yusuf B" underline, then clear upper-right exit
+        epilogueCtrlPts[9]
           .copy(epSigStartPos)
           .addScaledVector(camRight, -0.32)
-          .addScaledVector(camUp, 0.01)
-          .addScaledVector(negCamForward, 0.18);
-        epilogueCtrlPts[5]
+          .addScaledVector(camUp, -0.28)
+          .addScaledVector(negCamForward, 0.2);
+        epilogueCtrlPts[10]
           .copy(epSigStartPos)
-          .addScaledVector(negCamForward, 0.14);
-        epilogueCtrlPts[6]
+          .addScaledVector(negCamForward, 0.16);
+        epilogueCtrlPts[11]
           .copy(epSigMidPos)
-          .addScaledVector(camUp, 0.02)
-          .addScaledVector(negCamForward, 0.15);
-        epilogueCtrlPts[7]
+          .addScaledVector(camUp, 0.015)
+          .addScaledVector(negCamForward, 0.17);
+        epilogueCtrlPts[12]
           .copy(epSigEndPos)
-          .addScaledVector(negCamForward, 0.14);
-        epilogueCtrlPts[8]
+          .addScaledVector(negCamForward, 0.16);
+        epilogueCtrlPts[13]
           .copy(epCenterPos)
-          .addScaledVector(camRight, visW * 1.25)
-          .addScaledVector(camUp, visH * 0.68)
+          .addScaledVector(camRight, visW * 1.35)
+          .addScaledVector(camUp, visH * 0.72)
           .addScaledVector(negCamForward, 0.12);
 
-        epilogueCurve.arcLengthDivisions = 240;
+        epilogueCurve.arcLengthDivisions = 280;
         epilogueCurve.updateArcLengths();
 
-        const flyLead = smoothstep(clamp(epilogueP / 0.44, 0, 1));
-        const sweepSig = smoothstep(clamp((epilogueP - 0.42) / 0.44, 0, 1));
-        const exitSky = smoothstep(clamp((epilogueP - 0.84) / 0.16, 0, 1));
+        // Sync curve travel cleanly with ascending helix (0..0.56) and signature reveal (0.52..0.88)
+        const orbitLead = smoothstep(clamp(epilogueP / 0.56, 0, 1));
+        const sweepSig = smoothstep(clamp((epilogueP - 0.52) / 0.36, 0, 1));
+        const exitSky = smoothstep(clamp((epilogueP - 0.86) / 0.14, 0, 1));
 
-        const headPos =
-          0.14 + 0.42 * flyLead + 0.28 * sweepSig + 0.46 * exitSky;
-        const tailPos = clamp(headPos - 0.28, 0, 0.99);
-        const headClamped = clamp(headPos, tailPos + 0.01, 1);
+        const headRaw =
+          0.05 + 0.63 * orbitLead + 0.2 * sweepSig + 0.34 * exitSky;
+        const tailPos = clamp(headRaw - 0.26, 0, 0.992);
+        const headClamped = clamp(headRaw, tailPos + 0.01, 1);
+        satinMat.opacity = 1 - smoothstep((epilogueP - 0.91) / 0.08);
 
         extrudeCameraStreamer(
           epilogueCurve,
           tailPos,
           headClamped,
-          epilogueP * 8.0 + elapsed * 3.2,
+          epilogueP * 9.0 + elapsed * 3.4,
           (u) => 0.068 * (0.3 + 0.7 * Math.sin(u * Math.PI)),
           false
         );

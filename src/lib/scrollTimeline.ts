@@ -187,9 +187,9 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const tenthReadPanProgress = smoothstep((p - 0.841) / 0.036);
   const tenthFinaleSettleProgress = smoothstep((p - 0.878) / 0.016);
 
-  // 11th Signature Epilogue: camera leaves Darshan toward flying ribbon -> reveals "Ahammed Yusuf B"
+  // 11th Signature Epilogue: ribbon rises from below, orbits Darshan, climbs straight UP to reveal "Ahammed Yusuf B"
   const epilogueCameraProgress = smoothstep((p - 0.895) / 0.045);
-  const epilogueRibbonProgress = clamp((p - 0.908) / 0.076, 0, 1);
+  const epilogueRibbonProgress = clamp((p - 0.895) / 0.09, 0, 1);
   const signatureRevealProgress = smoothstep((p - 0.942) / 0.034);
 
   const dim0 =

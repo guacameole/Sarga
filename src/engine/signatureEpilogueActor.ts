@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp } from '@/lib/asciiRamp';
 
-export const EPILOGUE_CENTER = new THREE.Vector3(-3.8, 9.6, -34.0);
+export const EPILOGUE_CENTER = new THREE.Vector3(6.2, 15.0, -26.0);
 
 export interface SignatureEpilogueActor {
   group: THREE.Group;
@@ -148,9 +148,9 @@ export function createSignatureEpilogueActor(
   group.add(mesh);
 
   const sigStartAnchor = new THREE.Object3D();
-  sigStartAnchor.position.set(-PLANE_W * 0.43, -0.02, 0.02);
+  sigStartAnchor.position.set(-PLANE_W * 0.43, -0.18, 0.02);
   const sigEndAnchor = new THREE.Object3D();
-  sigEndAnchor.position.set(PLANE_W * 0.43, 0.02, 0.02);
+  sigEndAnchor.position.set(PLANE_W * 0.43, -0.1, 0.02);
   group.add(sigStartAnchor, sigEndAnchor);
 
   return {
