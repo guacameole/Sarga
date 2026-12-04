@@ -27,228 +27,75 @@ const smoothstep = (edge0: number, edge1: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-function createFlameTexture(size = 128): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.clearRect(0, 0, size, size);
-    const cx = size * 0.5;
-    const baseY = size * 0.82;
-    const tipY = size * 0.14;
-
-    // Outer saffron aura
-    const aura = ctx.createRadialGradient(cx, size * 0.54, 4, cx, size * 0.54, size * 0.44);
-    aura.addColorStop(0.0, 'rgba(255, 210, 110, 0.78)');
-    aura.addColorStop(0.45, 'rgba(244, 132, 42, 0.36)');
-    aura.addColorStop(1.0, 'rgba(180, 56, 12, 0.0)');
-    ctx.fillStyle = aura;
-    ctx.fillRect(0, 0, size, size);
-
-    // Teardrop main flame
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx, tipY);
-    ctx.bezierCurveTo(
-      cx + size * 0.22,
-      size * 0.44,
-      cx + size * 0.18,
-      size * 0.80,
-      cx,
-      baseY
-    );
-    ctx.bezierCurveTo(
-      cx - size * 0.18,
-      size * 0.80,
-      cx - size * 0.22,
-      size * 0.44,
-      cx,
-      tipY
-    );
-    const bodyGrad = ctx.createLinearGradient(cx, baseY, cx, tipY);
-    bodyGrad.addColorStop(0.0, '#7cc6ff');
-    bodyGrad.addColorStop(0.18, '#fff7dc');
-    bodyGrad.addColorStop(0.55, '#ffc552');
-    bodyGrad.addColorStop(0.88, '#f46a25');
-    bodyGrad.addColorStop(1.0, 'rgba(224, 62, 16, 0.0)');
-    ctx.fillStyle = bodyGrad;
-    ctx.fill();
-    ctx.restore();
-
-    // Inner bright core
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(cx, size * 0.38);
-    ctx.bezierCurveTo(
-      cx + size * 0.09,
-      size * 0.58,
-      cx + size * 0.08,
-      size * 0.78,
-      cx,
-      size * 0.80
-    );
-    ctx.bezierCurveTo(
-      cx - size * 0.08,
-      size * 0.78,
-      cx - size * 0.09,
-      size * 0.58,
-      cx,
-      size * 0.38
-    );
-    ctx.fillStyle = 'rgba(255, 253, 240, 0.94)';
-    ctx.fill();
-    ctx.restore();
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function createEmberGlowTexture(size = 128): THREE.CanvasTexture {
+function createStarGlintTexture(size = 128): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     const c = size * 0.5;
-    const grad = ctx.createRadialGradient(c, c, 0, c, c, c);
-    grad.addColorStop(0.0, 'rgba(255, 240, 190, 0.92)');
-    grad.addColorStop(0.28, 'rgba(255, 178, 72, 0.56)');
-    grad.addColorStop(0.62, 'rgba(218, 92, 26, 0.18)');
-    grad.addColorStop(1.0, 'rgba(150, 40, 8, 0.0)');
-    ctx.fillStyle = grad;
+    ctx.clearRect(0, 0, size, size);
+    const radial = ctx.createRadialGradient(c, c, 0, c, c, c * 0.88);
+    radial.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    radial.addColorStop(0.18, 'rgba(235, 245, 255, 0.92)');
+    radial.addColorStop(0.45, 'rgba(182, 214, 255, 0.34)');
+    radial.addColorStop(1.0, 'rgba(130, 175, 240, 0.0)');
+    ctx.fillStyle = radial;
     ctx.fillRect(0, 0, size, size);
+
+    // Subtle four-point starlight glint at tip
+    ctx.save();
+    ctx.translate(c, c);
+    for (const rot of [0, Math.PI * 0.5]) {
+      ctx.save();
+      ctx.rotate(rot);
+      const flare = ctx.createLinearGradient(-c * 0.85, 0, c * 0.85, 0);
+      flare.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      flare.addColorStop(0.5, 'rgba(255, 255, 255, 0.88)');
+      flare.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = flare;
+      ctx.fillRect(-c * 0.85, -1.6, c * 1.7, 3.2);
+      ctx.restore();
+    }
+    ctx.restore();
   }
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
 
-const SPARK_COUNT = 30;
-const SMOKE_SEGMENTS = 22;
+const STREAK_SEGMENTS = 34;
+const SPARK_COUNT = 28;
 
 /**
- * Brass temple diya bowl + flickering camphor flame + rising ember sparks that
- * sweep gently beneath Devi's "Sarga" signature to ignite it into gold/white ink.
+ * Flowing White-Platinum Light Ribbon & Starlight Glint for Devi's "Sarga" reveal:
+ * sweeps smoothly below "Sarga" (never intersecting the letters, and with no flat underline bar)
+ * as the handwritten signature ignites left-to-right.
  */
 export function createDiyaFlameActor(): DiyaFlameActor {
   const group = new THREE.Group();
   group.visible = false;
 
-  const vesselGroup = new THREE.Group();
+  const glintTex = createStarGlintTexture(128);
 
-  // Miniature hammered brass temple diya bowl
-  const bowlProfile = [
-    new THREE.Vector2(0.0, 0.0),
-    new THREE.Vector2(0.022, 0.002),
-    new THREE.Vector2(0.044, 0.012),
-    new THREE.Vector2(0.056, 0.024),
-    new THREE.Vector2(0.051, 0.026),
-    new THREE.Vector2(0.036, 0.014),
-    new THREE.Vector2(0.0, 0.009),
-  ];
-  const bowlGeo = new THREE.LatheGeometry(bowlProfile, 28);
-  const brassMat = new THREE.MeshStandardMaterial({
-    color: '#c48b32',
-    emissive: '#3d2204',
-    emissiveIntensity: 0.25,
-    metalness: 0.82,
-    roughness: 0.28,
-    transparent: true,
-    opacity: 1,
-  });
-  const bowlMesh = new THREE.Mesh(bowlGeo, brassMat);
-  bowlMesh.renderOrder = 22;
-
-  // Pointed front wick spout accent
-  const spoutGeo = new THREE.ConeGeometry(0.013, 0.028, 12);
-  spoutGeo.rotateZ(-Math.PI * 0.5);
-  spoutGeo.rotateY(Math.PI * 0.15);
-  const spoutMesh = new THREE.Mesh(spoutGeo, brassMat);
-  spoutMesh.position.set(0.052, 0.023, 0.012);
-  spoutMesh.renderOrder = 22;
-
-  // Warm golden ghee pool inside bowl
-  const gheeGeo = new THREE.CircleGeometry(0.042, 24);
-  gheeGeo.rotateX(-Math.PI * 0.5);
-  const gheeMat = new THREE.MeshStandardMaterial({
-    color: '#e8a435',
-    emissive: '#8f470c',
-    emissiveIntensity: 0.45,
-    metalness: 0.12,
-    roughness: 0.16,
-    transparent: true,
-    opacity: 0.94,
-  });
-  const gheeMesh = new THREE.Mesh(gheeGeo, gheeMat);
-  gheeMesh.position.y = 0.017;
-  gheeMesh.renderOrder = 22;
-
-  // Cotton batti wick tucked at front spout
-  const wickGeo = new THREE.CylinderGeometry(0.003, 0.005, 0.022, 8);
-  wickGeo.rotateZ(-0.36);
-  const wickMat = new THREE.MeshStandardMaterial({
-    color: '#2e1e12',
-    emissive: '#ff9030',
-    emissiveIntensity: 0.65,
-    roughness: 0.9,
-    transparent: true,
-    opacity: 1,
-  });
-  const wickMesh = new THREE.Mesh(wickGeo, wickMat);
-  wickMesh.position.set(0.044, 0.024, 0.008);
-  wickMesh.renderOrder = 23;
-
-  vesselGroup.add(bowlMesh, spoutMesh, gheeMesh, wickMesh);
-  vesselGroup.scale.setScalar(1.08);
-  group.add(vesselGroup);
-
-  const flameTex = createFlameTexture(128);
-  const glowTex = createEmberGlowTexture(128);
-
-  const haloMat = new THREE.SpriteMaterial({
-    map: glowTex,
-    color: '#ffb852',
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    depthTest: false,
-  });
-  const haloSprite = new THREE.Sprite(haloMat);
-  haloSprite.renderOrder = 24;
-
-  const flameMat = new THREE.SpriteMaterial({
-    map: flameTex,
-    color: '#fff6e0',
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    depthTest: false,
-  });
-  const flameSprite = new THREE.Sprite(flameMat);
-  flameSprite.renderOrder = 25;
-
-  group.add(haloSprite, flameSprite);
-
-  // Delicate smoke-and-ember ribbon trailing the flame wake
-  const smokeVertCount = (SMOKE_SEGMENTS + 1) * 2;
-  const smokePositions = new Float32Array(smokeVertCount * 3);
-  const smokeIndices: number[] = [];
-  for (let i = 0; i < SMOKE_SEGMENTS; i++) {
+  // Tapered flowing white-platinum light ribbon
+  const streakVertCount = (STREAK_SEGMENTS + 1) * 2;
+  const streakPositions = new Float32Array(streakVertCount * 3);
+  const streakColors = new Float32Array(streakVertCount * 3);
+  const streakIndices: number[] = [];
+  for (let i = 0; i < STREAK_SEGMENTS; i++) {
     const a = i * 2;
     const b = a + 1;
     const c = a + 2;
     const d = a + 3;
-    smokeIndices.push(a, b, c, b, d, c);
+    streakIndices.push(a, b, c, b, d, c);
   }
-  const smokeGeo = new THREE.BufferGeometry();
-  smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePositions, 3));
-  smokeGeo.setIndex(smokeIndices);
-  const smokeMat = new THREE.MeshBasicMaterial({
-    color: '#ffcf86',
+  const streakGeo = new THREE.BufferGeometry();
+  streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPositions, 3));
+  streakGeo.setAttribute('color', new THREE.BufferAttribute(streakColors, 3));
+  streakGeo.setIndex(streakIndices);
+  const streakMat = new THREE.MeshBasicMaterial({
+    vertexColors: true,
     transparent: true,
     opacity: 0,
     blending: THREE.AdditiveBlending,
@@ -256,25 +103,39 @@ export function createDiyaFlameActor(): DiyaFlameActor {
     depthTest: false,
     side: THREE.DoubleSide,
   });
-  const smokeMesh = new THREE.Mesh(smokeGeo, smokeMat);
-  smokeMesh.renderOrder = 23;
-  smokeMesh.frustumCulled = false;
-  group.add(smokeMesh);
+  const streakMesh = new THREE.Mesh(streakGeo, streakMat);
+  streakMesh.renderOrder = 25;
+  streakMesh.frustumCulled = false;
+  group.add(streakMesh);
 
-  // Rising saffron ember sparks
+  // Pinpoint white-platinum starlight glint riding at the ribbon tip
+  const glintMat = new THREE.SpriteMaterial({
+    map: glintTex,
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+  });
+  const glintSprite = new THREE.Sprite(glintMat);
+  glintSprite.renderOrder = 26;
+  group.add(glintSprite);
+
+  // Fine drifting moonlight-silver sparks trailing along the ribbon wake
   const sparkPositions = new Float32Array(SPARK_COUNT * 3);
   const sparkMeta = Array.from({ length: SPARK_COUNT }, (_, idx) => ({
-    phase: idx * 0.43,
-    speed: 0.48 + (idx % 5) * 0.12,
-    swirlAmp: 0.018 + (idx % 4) * 0.009,
-    trailLag: (idx % 7) * 0.022,
+    phase: idx * 0.39,
+    speed: 0.55 + (idx % 5) * 0.14,
+    spread: ((idx % 7) - 3) * 0.008,
+    trailLag: (idx % 9) * 0.032,
   }));
   const sparkGeo = new THREE.BufferGeometry();
   sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPositions, 3));
   const sparkMat = new THREE.PointsMaterial({
-    map: glowTex,
-    color: '#ffd47e',
-    size: 0.032,
+    map: glintTex,
+    color: '#e6f0ff',
+    size: 0.028,
     sizeAttenuation: true,
     transparent: true,
     opacity: 0,
@@ -283,7 +144,7 @@ export function createDiyaFlameActor(): DiyaFlameActor {
     depthTest: false,
   });
   const sparks = new THREE.Points(sparkGeo, sparkMat);
-  sparks.renderOrder = 26;
+  sparks.renderOrder = 27;
   sparks.frustumCulled = false;
   group.add(sparks);
 
@@ -294,13 +155,28 @@ export function createDiyaFlameActor(): DiyaFlameActor {
   const endWorld = new THREE.Vector3();
   const entryWorld = new THREE.Vector3();
   const exitWorld = new THREE.Vector3();
-  const ctrlWorld = new THREE.Vector3();
-  const tipWorld = new THREE.Vector3();
-  const flameTipWorld = new THREE.Vector3();
-  const prevTipWorld = new THREE.Vector3();
-  const velDir = new THREE.Vector3(1, 0, 0);
-  const perp = new THREE.Vector3();
-  const pTmp = new THREE.Vector3();
+  const pathCtrlPts = [
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+  ];
+  const pathCurve = new THREE.CatmullRomCurve3(
+    pathCtrlPts,
+    false,
+    'centripetal',
+    0.5
+  );
+  const paperQuat = new THREE.Quaternion();
+  const paperNormal = new THREE.Vector3();
+  const paperAxisDown = new THREE.Vector3();
+  const tipPos = new THREE.Vector3();
+  const pSample = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
+  const sideVec = new THREE.Vector3();
+  const midWorld = new THREE.Vector3();
+  const sparkPos = new THREE.Vector3();
 
   let smoothSarga = 0;
 
@@ -325,7 +201,7 @@ export function createDiyaFlameActor(): DiyaFlameActor {
           : sargaProgress <= 0.0005 && smoothSarga < 0.002
             ? 0
             : smoothSarga +
-              (sargaProgress - smoothSarga) * (1 - Math.exp(-8.5 * clampedDt));
+              (sargaProgress - smoothSarga) * (1 - Math.exp(-7.5 * clampedDt));
 
       if (smoothSarga <= 0.004 || smoothSarga >= 0.996) {
         group.visible = false;
@@ -343,176 +219,130 @@ export function createDiyaFlameActor(): DiyaFlameActor {
 
       sargaStartAnchor.getWorldPosition(startWorld);
       sargaEndAnchor.getWorldPosition(endWorld);
+      sargaStartAnchor.getWorldQuaternion(paperQuat);
 
-      // Float slightly toward camera so the diya flame never intersects the paper
-      startWorld.addScaledVector(camForward, -0.058);
-      endWorld.addScaledVector(camForward, -0.058);
+      paperNormal.set(0, 1, 0).applyQuaternion(paperQuat).normalize();
+      paperAxisDown.set(0, 0, 1).applyQuaternion(paperQuat).normalize();
+
+      // Route ribbon cleanly beneath "Sarga"'s descenders so letters remain crisp & unobstructed
+      startWorld
+        .addScaledVector(paperAxisDown, 0.055)
+        .addScaledVector(paperNormal, 0.022);
+      endWorld
+        .addScaledVector(paperAxisDown, 0.048)
+        .addScaledVector(paperNormal, 0.022);
+      midWorld.lerpVectors(startWorld, endWorld, 0.52);
 
       const persp = camera as THREE.PerspectiveCamera;
       const fovRad = THREE.MathUtils.degToRad(persp.fov || 38);
-      const dist = startWorld.distanceTo(camera.position);
+      const dist = midWorld.distanceTo(camera.position);
       const halfH = Math.tan(fovRad * 0.5) * dist;
       const halfW = halfH * (persp.aspect || 1);
 
       entryWorld
         .copy(startWorld)
-        .addScaledVector(camRight, halfW * entryXFrac)
-        .addScaledVector(camUp, halfH * entryYFrac)
-        .addScaledVector(camForward, -0.04);
+        .addScaledVector(camRight, -Math.abs(entryXFrac) * halfW * 0.95)
+        .addScaledVector(camUp, entryYFrac * halfH * 0.55)
+        .addScaledVector(camForward, -0.05);
 
       exitWorld
         .copy(endWorld)
-        .addScaledVector(camRight, halfW * exitXFrac)
-        .addScaledVector(camUp, halfH * exitYFrac)
-        .addScaledVector(camForward, -0.04);
+        .addScaledVector(camRight, Math.abs(exitXFrac) * halfW * 0.95)
+        .addScaledVector(camUp, Math.abs(exitYFrac) * halfH * 0.65)
+        .addScaledVector(camForward, -0.06);
 
-      prevTipWorld.copy(tipWorld);
+      pathCtrlPts[0].copy(entryWorld);
+      pathCtrlPts[1]
+        .copy(startWorld)
+        .addScaledVector(camRight, -0.18)
+        .addScaledVector(paperAxisDown, 0.01)
+        .addScaledVector(paperNormal, 0.024);
+      pathCtrlPts[2].copy(midWorld).addScaledVector(paperAxisDown, 0.015);
+      pathCtrlPts[3]
+        .copy(endWorld)
+        .addScaledVector(camRight, 0.14)
+        .addScaledVector(camUp, 0.03)
+        .addScaledVector(paperNormal, 0.024);
+      pathCtrlPts[4].copy(exitWorld);
 
-      if (smoothSarga < 0.24) {
-        const u = smoothstep(0.0, 0.24, smoothSarga);
-        ctrlWorld
-          .lerpVectors(entryWorld, startWorld, 0.5)
-          .addScaledVector(camUp, halfH * 0.14);
-        const inv = 1 - u;
-        tipWorld
-          .set(0, 0, 0)
-          .addScaledVector(entryWorld, inv * inv)
-          .addScaledVector(ctrlWorld, 2 * inv * u)
-          .addScaledVector(startWorld, u * u);
-      } else if (smoothSarga <= 0.72) {
-        const u = clamp((smoothSarga - 0.24) / 0.48, 0, 1);
-        const sweepEase = u * u * (3 - 2 * u);
-        tipWorld.lerpVectors(startWorld, endWorld, sweepEase);
-        // Subtle calligraphic wrist wave beneath Sarga
-        tipWorld.addScaledVector(
-          camUp,
-          Math.sin(u * Math.PI * 3.0) * 0.012 - Math.sin(u * Math.PI) * 0.016
-        );
-      } else {
-        const u = smoothstep(0.72, 1.0, smoothSarga);
-        ctrlWorld
-          .lerpVectors(endWorld, exitWorld, 0.5)
-          .addScaledVector(camUp, halfH * 0.18);
-        const inv = 1 - u;
-        tipWorld
-          .set(0, 0, 0)
-          .addScaledVector(endWorld, inv * inv)
-          .addScaledVector(ctrlWorld, 2 * inv * u)
-          .addScaledVector(exitWorld, u * u);
-      }
+      pathCurve.arcLengthDivisions = 180;
+      pathCurve.updateArcLengths();
 
-      if (prevTipWorld.distanceToSquared(tipWorld) > 1e-7) {
-        velDir.copy(tipWorld).sub(prevTipWorld).normalize();
-      } else {
-        velDir.copy(endWorld).sub(startWorld).normalize();
-      }
+      const headU = clamp(smoothSarga, 0.01, 1);
+      const tailU = clamp(headU - 0.24, 0, headU - 0.008);
+      pathCurve.getPointAt(headU, tipPos);
 
-      const fade =
-        smoothstep(0.0, 0.11, smoothSarga) *
+      const fadeEnv =
+        smoothstep(0.0, 0.12, smoothSarga) *
         (1 - smoothstep(0.84, 1.0, smoothSarga));
-      const writeIntensity =
-        smoothstep(0.16, 0.30, smoothSarga) *
+      const ignition =
+        smoothstep(0.18, 0.30, smoothSarga) *
         (1 - smoothstep(0.70, 0.88, smoothSarga));
 
-      // Place brass diya vessel slightly below-left of flame tip so the flame sits at wick tip
-      vesselGroup.position
-        .copy(tipWorld)
-        .addScaledVector(camUp, -0.032)
-        .addScaledVector(camRight, -0.042);
+      // Extrude tapered white-platinum silk ribbon along active spline window
+      const posAttr = streakGeo.getAttribute('position') as THREE.BufferAttribute;
+      const colAttr = streakGeo.getAttribute('color') as THREE.BufferAttribute;
+      for (let i = 0; i <= STREAK_SEGMENTS; i++) {
+        const localT = i / STREAK_SEGMENTS;
+        const curveU = tailU + (headU - tailU) * localT;
+        pathCurve.getPointAt(curveU, pSample);
+        pathCurve.getTangentAt(curveU, tangent).normalize();
+        sideVec.crossVectors(tangent, camForward).normalize();
+        if (sideVec.lengthSq() < 1e-6) sideVec.copy(camUp);
 
-      // Aim vessel gently toward camera, tilted slightly downward to showcase golden ghee surface
-      const lookMat = new THREE.Matrix4().makeBasis(camRight, camUp, camForward.clone().negate());
-      vesselGroup.quaternion.setFromRotationMatrix(lookMat);
-      vesselGroup.rotateX(0.32);
-      vesselGroup.rotateZ(-0.08 + Math.sin(elapsed * 2.5) * 0.035);
+        const halfWidth = 0.015 * Math.sin(localT * Math.PI) * (0.45 + 0.55 * localT);
+        const lum = Math.pow(localT, 0.72);
+        const rCol = (0.78 + 0.22 * lum) * lum;
+        const gCol = (0.87 + 0.13 * lum) * lum;
+        const bCol = (0.98 + 0.02 * lum) * lum;
 
-      brassMat.opacity = fade;
-      gheeMat.opacity = fade * 0.94;
-      wickMat.opacity = fade;
-
-      // Flame sits right on wick spout tip
-      flameTipWorld
-        .copy(vesselGroup.position)
-        .addScaledVector(camRight, 0.048)
-        .addScaledVector(camUp, 0.032)
-        .addScaledVector(camForward, -0.018);
-
-      const flicker =
-        1 +
-        0.10 * Math.sin(elapsed * 14.5) +
-        0.06 * Math.cos(elapsed * 23.2);
-      const leanX = -velDir.dot(camRight) * 0.008 + Math.sin(elapsed * 9.0) * 0.004;
-
-      flameSprite.position
-        .copy(flameTipWorld)
-        .addScaledVector(camRight, leanX)
-        .addScaledVector(camUp, 0.044 * flicker);
-      flameSprite.scale.set(0.115 * (0.95 + 0.1 * Math.cos(elapsed * 17)), 0.185 * flicker, 1);
-      flameMat.opacity = clamp(fade * 0.96, 0, 1);
-
-      haloSprite.position.copy(flameTipWorld).addScaledVector(camUp, 0.038);
-      const haloScale = (0.34 + 0.14 * writeIntensity) * flicker;
-      haloSprite.scale.set(haloScale, haloScale, 1);
-      haloMat.opacity = clamp(fade * (0.48 + 0.34 * writeIntensity), 0, 1);
-
-      // Gossamer amber vapor ribbon rising backward behind moving flame
-      const smokeAttr = smokeGeo.getAttribute('position') as THREE.BufferAttribute;
-      perp.copy(camRight);
-      for (let i = 0; i <= SMOKE_SEGMENTS; i++) {
-        const u = i / SMOKE_SEGMENTS;
-        pTmp
-          .copy(flameSprite.position)
-          .addScaledVector(camUp, u * 0.22)
-          .addScaledVector(velDir, -u * 0.14)
-          .addScaledVector(
-            camRight,
-            Math.sin(elapsed * 4.5 - u * 6.5) * 0.018 * u
-          );
-        const halfW = 0.016 * Math.sin(u * Math.PI) * (1 - u * 0.35);
         const idx = i * 2;
-        smokePositions[idx * 3] = pTmp.x - perp.x * halfW;
-        smokePositions[idx * 3 + 1] = pTmp.y - perp.y * halfW;
-        smokePositions[idx * 3 + 2] = pTmp.z - perp.z * halfW;
-        smokePositions[(idx + 1) * 3] = pTmp.x + perp.x * halfW;
-        smokePositions[(idx + 1) * 3 + 1] = pTmp.y + perp.y * halfW;
-        smokePositions[(idx + 1) * 3 + 2] = pTmp.z + perp.z * halfW;
-      }
-      smokeAttr.needsUpdate = true;
-      smokeMat.opacity = clamp(fade * 0.22 * (0.5 + 0.5 * writeIntensity), 0, 1);
+        streakPositions[idx * 3] = pSample.x - sideVec.x * halfWidth;
+        streakPositions[idx * 3 + 1] = pSample.y - sideVec.y * halfWidth;
+        streakPositions[idx * 3 + 2] = pSample.z - sideVec.z * halfWidth;
+        streakPositions[(idx + 1) * 3] = pSample.x + sideVec.x * halfWidth;
+        streakPositions[(idx + 1) * 3 + 1] = pSample.y + sideVec.y * halfWidth;
+        streakPositions[(idx + 1) * 3 + 2] = pSample.z + sideVec.z * halfWidth;
 
-      // Rising ember sparks
+        streakColors[idx * 3] = rCol;
+        streakColors[idx * 3 + 1] = gCol;
+        streakColors[idx * 3 + 2] = bCol;
+        streakColors[(idx + 1) * 3] = rCol;
+        streakColors[(idx + 1) * 3 + 1] = gCol;
+        streakColors[(idx + 1) * 3 + 2] = bCol;
+      }
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+      streakMat.opacity = clamp(fadeEnv * 0.94, 0, 1);
+
+      const glintPulse = 1 + 0.08 * Math.sin(elapsed * 11.0);
+      glintSprite.position.copy(tipPos);
+      const gScale = (0.068 + 0.04 * ignition) * glintPulse;
+      glintSprite.scale.set(gScale, gScale, 1);
+      glintMat.opacity = clamp(fadeEnv * (0.72 + 0.28 * ignition), 0, 1);
+
       const sparkAttr = sparkGeo.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < SPARK_COUNT; i++) {
         const m = sparkMeta[i];
         const age = (elapsed * m.speed + m.phase) % 1;
-        const rise = age * 0.24;
-        const sway = Math.sin(elapsed * 5.2 + m.phase * 4.0) * m.swirlAmp * age;
-        pTmp
-          .copy(flameSprite.position)
-          .addScaledVector(camUp, rise)
-          .addScaledVector(velDir, -m.trailLag - age * 0.07)
-          .addScaledVector(camRight, sway);
-        sparkPositions[i * 3] = pTmp.x;
-        sparkPositions[i * 3 + 1] = pTmp.y;
-        sparkPositions[i * 3 + 2] = pTmp.z;
+        const wakeU = clamp(headU - m.trailLag * (0.35 + age * 0.65), 0, headU);
+        pathCurve.getPointAt(wakeU, sparkPos);
+        sparkPos
+          .addScaledVector(camUp, age * 0.14)
+          .addScaledVector(camRight, m.spread * (1 + age))
+          .addScaledVector(paperNormal, age * 0.03);
+        sparkPositions[i * 3] = sparkPos.x;
+        sparkPositions[i * 3 + 1] = sparkPos.y;
+        sparkPositions[i * 3 + 2] = sparkPos.z;
       }
       sparkAttr.needsUpdate = true;
-      sparkMat.opacity = clamp(fade * (0.45 + 0.45 * writeIntensity), 0, 1);
+      sparkMat.opacity = clamp(fadeEnv * (0.48 + 0.42 * ignition), 0, 1);
     },
     dispose: () => {
-      bowlGeo.dispose();
-      spoutGeo.dispose();
-      gheeGeo.dispose();
-      wickGeo.dispose();
-      brassMat.dispose();
-      gheeMat.dispose();
-      wickMat.dispose();
-      flameMat.dispose();
-      haloMat.dispose();
-      flameTex.dispose();
-      glowTex.dispose();
-      smokeGeo.dispose();
-      smokeMat.dispose();
+      glintTex.dispose();
+      streakGeo.dispose();
+      streakMat.dispose();
+      glintMat.dispose();
       sparkGeo.dispose();
       sparkMat.dispose();
     },

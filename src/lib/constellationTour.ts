@@ -129,16 +129,16 @@ export function computeCinematicCameraOffset(
     lookX += e3 * (-0.1 + wipe * 0.2);
   }
 
-  // #4 Devi: low-angle heroic rise + warm Diya ember push-in for Sarga
+  // #4 Devi: low-angle heroic rise + macro signature push-in onto "Sarga"
   const e4 = activeChapterEnvelope(stage.fourthLiftProgress, stage.fourthFlyOffProgress);
   if (e4 > 0) {
     const sarga = smoothstep(stage.sargaRevealProgress);
     const pan = smoothstep(stage.fourthReadPanProgress);
-    offsetX += e4 * (-0.32 + sarga * 0.32);
-    offsetY += e4 * (-0.55 + pan * 0.35);
-    offsetZ += e4 * (-0.9 - sarga * 0.48);
-    lookY += e4 * (0.24 - sarga * 0.26);
-    fovDelta += e4 * (-1.2 * sarga);
+    offsetX += e4 * (-0.32 + sarga * 0.28);
+    offsetY += e4 * (-0.55 + pan * 0.35 - sarga * 0.22);
+    offsetZ += e4 * (-0.9 - sarga * 0.85);
+    lookY += e4 * (0.24 - sarga * 0.46);
+    fovDelta += e4 * (-2.4 * sarga);
   }
 
   // #5 Threshold / Bindi: intimate macro dolly-in toward the Bindu lotus aperture

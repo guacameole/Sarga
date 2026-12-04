@@ -633,15 +633,15 @@ export function createDeviPamphletActor(
         '#include <map_fragment>',
         `#include <map_fragment>
         float sargaGate = smoothstep(0.0, 0.03, uSargaReveal);
-        float sargaSweep = 1.0 - smoothstep(uSargaReveal - 0.14, uSargaReveal + 0.02, vSargaUv.x);
-        float sargaEmber = exp(-pow((vSargaUv.x - (uSargaReveal - 0.04)) / 0.09, 2.0))
-          * smoothstep(0.02, 0.18, uSargaReveal)
+        float sargaSweep = 1.0 - smoothstep(uSargaReveal - 0.16, uSargaReveal + 0.018, vSargaUv.x);
+        float sargaHotEdge = exp(-pow((vSargaUv.x - (uSargaReveal - 0.035)) / 0.085, 2.0))
+          * smoothstep(0.02, 0.16, uSargaReveal)
           * (1.0 - smoothstep(0.86, 1.0, uSargaReveal));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.76, 0.32), sargaEmber * 0.65);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.88, 0.94, 1.0), sargaHotEdge * 0.82);
         diffuseColor.a *= sargaGate * sargaSweep;`
       );
   };
-  sargaMat.customProgramCacheKey = () => 'devi-sarga-ember-reveal-v2';
+  sargaMat.customProgramCacheKey = () => 'devi-sarga-platinum-ignition-v1';
 
   const sargaMesh = new THREE.Mesh(sargaGeo, sargaMat);
   sargaMesh.rotation.x = -Math.PI * 0.5;
@@ -759,7 +759,7 @@ export function createDeviPamphletActor(
       const fadeOpacity = computeConstellationOpacity(
         stage.tenthCardJourneyProgress
       );
-      const wipeMix = clamp((smoothSarga - 0.24) / 0.48, 0, 1);
+      const wipeMix = clamp((smoothSarga - 0.22) / 0.50, 0, 1);
       sargaRevealUniform.value = wipeMix * 1.18;
       sargaMat.opacity = fadeOpacity;
       sargaMesh.visible =
