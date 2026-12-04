@@ -220,17 +220,28 @@ interface AsciiSwarmTarget {
   orbitDiskY: number;
   orbitWaveAmp: number;
   armIndex: number;
-  radialU: number;
   swirlLift: number;
   stagger: number;
   glyphIndex: number;
   color: THREE.Color;
   baseScale: number;
+  isRibbonBand: boolean;
 }
 
-function buildAsciiBoxTargets(): AsciiSwarmTarget[] {
+interface AsciiConnectionEdge {
+  a: number;
+  b: number;
+  stagger: number;
+  isRibbon: boolean;
+}
+
+function buildAsciiBoxTargets(): {
+  targets: AsciiSwarmTarget[];
+  edges: AsciiConnectionEdge[];
+} {
   const rnd = createSeededPrng(77341);
   const targets: AsciiSwarmTarget[] = [];
+  const edges: AsciiConnectionEdge[] = [];
   const halfW = BOX_DIMENSIONS.width * 0.5;
   const halfH = BOX_DIMENSIONS.height * 0.5;
   const halfD = BOX_DIMENSIONS.depth * 0.5;
@@ -269,55 +280,103 @@ function buildAsciiBoxTargets(): AsciiSwarmTarget[] {
       orbitDiskY,
       orbitWaveAmp: 0.06 + (1 - radialU) * 0.08,
       armIndex,
-      radialU,
       swirlLift: 0.25 + rnd() * 0.45,
       stagger: clamp(layerProgress * 0.42 + rnd() * 0.14, 0, 0.56),
       glyphIndex: Math.floor(rnd() * ASCII_GLYPHS.length),
       color,
       baseScale: isRibbonBand ? 0.125 : 0.095 + (1 - radialU * 0.45) * 0.028,
+      isRibbonBand,
     });
+    return index;
+  };
+
+  const addGridEdges = (grid: number[][]) => {
+    for (let r = 0; r < grid.length; r++) {
+      for (let c = 0; c < grid[r].length; c++) {
+        const a = grid[r][c];
+        if (c + 1 < grid[r].length) {
+          const b = grid[r][c + 1];
+          edges.push({
+            a,
+            b,
+            stagger: clamp((targets[a].stagger + targets[b].stagger) * 0.48, 0, 0.55),
+            isRibbon: targets[a].isRibbonBand && targets[b].isRibbonBand,
+          });
+        }
+        if (r + 1 < grid.length) {
+          const b = grid[r + 1][c];
+          edges.push({
+            a,
+            b,
+            stagger: clamp((targets[a].stagger + targets[b].stagger) * 0.48, 0, 0.55),
+            isRibbon: targets[a].isRibbonBand && targets[b].isRibbonBand,
+          });
+        }
+      }
+    }
   };
 
   // Top lid (+Y surface): 14 x 14 grid
+  const topGrid: number[][] = [];
   for (let ix = 0; ix < 14; ix++) {
     const ux = (ix + 0.5) / 14;
     const x = -halfW + ux * BOX_DIMENSIONS.width;
+    const row: number[] = [];
     for (let iz = 0; iz < 14; iz++) {
       const uz = (iz + 0.5) / 14;
       const z = -halfD + uz * BOX_DIMENSIONS.depth;
-      pushTarget(x, halfH + 0.015, z, 0.72);
+      row.push(pushTarget(x, halfH + 0.015, z, 0.72));
     }
+    topGrid.push(row);
   }
+  addGridEdges(topGrid);
+
   // Front wall (+Z): 13 x 4
+  const frontGrid: number[][] = [];
   for (let ix = 0; ix < 13; ix++) {
     const x = -halfW + ((ix + 0.5) / 13) * BOX_DIMENSIONS.width;
+    const row: number[] = [];
     for (let iy = 0; iy < 4; iy++) {
       const uy = (iy + 0.5) / 4;
       const y = -halfH + uy * BOX_DIMENSIONS.height;
-      pushTarget(x, y, halfD + 0.015, uy * 0.65);
+      row.push(pushTarget(x, y, halfD + 0.015, uy * 0.65));
     }
+    frontGrid.push(row);
   }
+  addGridEdges(frontGrid);
+
   // Back wall (-Z): 11 x 4
+  const backGrid: number[][] = [];
   for (let ix = 0; ix < 11; ix++) {
     const x = -halfW + ((ix + 0.5) / 11) * BOX_DIMENSIONS.width;
+    const row: number[] = [];
     for (let iy = 0; iy < 4; iy++) {
       const uy = (iy + 0.5) / 4;
       const y = -halfH + uy * BOX_DIMENSIONS.height;
-      pushTarget(x, y, -halfD - 0.015, uy * 0.65);
+      row.push(pushTarget(x, y, -halfD - 0.015, uy * 0.65));
     }
+    backGrid.push(row);
   }
+  addGridEdges(backGrid);
+
   // Left & Right side walls (-X, +X): 11 x 4 each
   for (const side of [-1, 1] as const) {
+    const sideGrid: number[][] = [];
     for (let iz = 0; iz < 11; iz++) {
       const z = -halfD + ((iz + 0.5) / 11) * BOX_DIMENSIONS.depth;
+      const row: number[] = [];
       for (let iy = 0; iy < 4; iy++) {
         const uy = (iy + 0.5) / 4;
         const y = -halfH + uy * BOX_DIMENSIONS.height;
-        pushTarget(side * (halfW + 0.015), y, z, uy * 0.65);
+        row.push(pushTarget(side * (halfW + 0.015), y, z, uy * 0.65));
       }
+      sideGrid.push(row);
     }
+    addGridEdges(sideGrid);
   }
+
   // Bottom glowing foundation rim (-Y) built first right off ground star
+  const rimIndices: number[] = [];
   for (let i = 0; i < 28; i++) {
     const t = i / 28;
     const perim = t * 4;
@@ -336,10 +395,29 @@ function buildAsciiBoxTargets(): AsciiSwarmTarget[] {
       x = -halfW;
       z = -halfD + (perim - 3) * BOX_DIMENSIONS.depth;
     }
-    pushTarget(x, -halfH, z, 0.0);
+    rimIndices.push(pushTarget(x, -halfH, z, 0.0));
+  }
+  for (let i = 0; i < rimIndices.length; i++) {
+    edges.push({
+      a: rimIndices[i],
+      b: rimIndices[(i + 1) % rimIndices.length],
+      stagger: 0.02,
+      isRibbon: false,
+    });
   }
 
-  return targets;
+  // Tie top lid corners directly down to front/back top wall corners so the box reads as a seamless lattice
+  const topCornerLinks: Array<[number, number]> = [
+    [topGrid[0][13], frontGrid[0][3]],
+    [topGrid[13][13], frontGrid[12][3]],
+    [topGrid[0][0], backGrid[0][3]],
+    [topGrid[13][0], backGrid[10][3]],
+  ];
+  for (const [a, b] of topCornerLinks) {
+    edges.push({ a, b, stagger: 0.36, isRibbon: false });
+  }
+
+  return { targets, edges };
 }
 
 const TRAIL_SEGMENTS = 52;
@@ -489,9 +567,10 @@ export function createSpacePrologueActor(): SpacePrologueActor {
   flashSprite.position.set(0, 0.08, 0);
   flashSprite.renderOrder = 26;
 
-  // Diverse 3D ASCII box swarm builder (432 glyphs rushing from all directions to construct the box)
-  const asciiTargets = buildAsciiBoxTargets();
+  // Diverse 3D ASCII box swarm builder (432 glyphs orbiting in cosmic rings -> connecting into the box lattice)
+  const { targets: asciiTargets, edges: asciiEdges } = buildAsciiBoxTargets();
   const asciiCount = asciiTargets.length;
+  const livePos = new Float32Array(asciiCount * 3);
   const asciiQuadGeo = new THREE.PlaneGeometry(1, 1);
   const asciiCells = new Float32Array(asciiCount * 2);
   for (let i = 0; i < asciiCount; i++) {
@@ -532,8 +611,26 @@ export function createSpacePrologueActor(): SpacePrologueActor {
   asciiMesh.renderOrder = 23;
   asciiMesh.frustumCulled = false;
 
+  // Glowing lattice filaments connecting neighboring ASCII characters as they lock into the 3D box
+  const edgePositions = new Float32Array(asciiEdges.length * 6);
+  const edgeColors = new Float32Array(asciiEdges.length * 6);
+  const connectionGeo = new THREE.BufferGeometry();
+  connectionGeo.setAttribute('position', new THREE.BufferAttribute(edgePositions, 3));
+  connectionGeo.setAttribute('color', new THREE.BufferAttribute(edgeColors, 3));
+  const connectionMat = new THREE.LineBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+  });
+  const connectionLines = new THREE.LineSegments(connectionGeo, connectionMat);
+  connectionLines.renderOrder = 22;
+  connectionLines.frustumCulled = false;
+
   const asciiBoxGroup = new THREE.Group();
-  asciiBoxGroup.add(asciiMesh);
+  asciiBoxGroup.add(connectionLines, asciiMesh);
 
   const light = new THREE.PointLight('#ffe2a6', 0, 18, 1.5);
 
@@ -556,6 +653,7 @@ export function createSpacePrologueActor(): SpacePrologueActor {
   const pSample = new THREE.Vector3();
   const pNext = new THREE.Vector3();
   const dummy = new THREE.Object3D();
+  const invBoxQuat = new THREE.Quaternion();
 
   return {
     group,
@@ -635,12 +733,16 @@ export function createSpacePrologueActor(): SpacePrologueActor {
       groundPoolMesh.scale.setScalar(0.55 + frame.groundPoolOpacity * 0.95 + 0.04 * Math.sin(elapsed * 4.5));
       groundPoolMat.opacity = clamp(frame.groundPoolOpacity * 0.72, 0, 0.85);
 
-      // Swarming ASCII characters flying in from 360° empty space to assemble the 3D box
+      // Orbiting ASCII characters around ground star -> converging & connecting into the 3D box lattice
       asciiBoxGroup.visible = frame.asciiOpacity > 0.004;
       if (asciiBoxGroup.visible) {
         asciiBoxGroup.position.copy(boxPosition);
         asciiBoxGroup.rotation.copy(boxRotation);
+        invBoxQuat.copy(asciiBoxGroup.quaternion).invert().multiply(camera.quaternion);
+        const orbitP = frame.asciiOrbitProgress;
         const buildP = frame.asciiBuildProgress;
+        const connectP = frame.asciiConnectProgress;
+
         for (let i = 0; i < asciiCount; i++) {
           const item = asciiTargets[i];
           const localU = clamp((buildP - item.stagger) / (1 - item.stagger), 0, 1);
@@ -684,6 +786,60 @@ export function createSpacePrologueActor(): SpacePrologueActor {
         asciiMesh.instanceMatrix.needsUpdate = true;
         cellAttr.needsUpdate = true;
         asciiMat.opacity = clamp(frame.asciiOpacity * 0.96, 0, 1);
+
+        connectionLines.visible = connectP > 0.005;
+        if (connectionLines.visible) {
+          const edgePosAttr = connectionGeo.getAttribute('position') as THREE.BufferAttribute;
+          const edgeColAttr = connectionGeo.getAttribute('color') as THREE.BufferAttribute;
+          for (let e = 0; e < asciiEdges.length; e++) {
+            const edge = asciiEdges[e];
+            const rawE = clamp((connectP - edge.stagger) / (1 - edge.stagger), 0, 1);
+            const drawU = rawE * rawE * (3 - 2 * rawE);
+            const i6 = e * 6;
+            if (drawU <= 0.01) {
+              edgePositions[i6] = 0;
+              edgePositions[i6 + 1] = 0;
+              edgePositions[i6 + 2] = 0;
+              edgePositions[i6 + 3] = 0;
+              edgePositions[i6 + 4] = 0;
+              edgePositions[i6 + 5] = 0;
+              edgeColors[i6] = 0;
+              edgeColors[i6 + 1] = 0;
+              edgeColors[i6 + 2] = 0;
+              edgeColors[i6 + 3] = 0;
+              edgeColors[i6 + 4] = 0;
+              edgeColors[i6 + 5] = 0;
+              continue;
+            }
+            const ax = livePos[edge.a * 3];
+            const ay = livePos[edge.a * 3 + 1];
+            const az = livePos[edge.a * 3 + 2];
+            const bx = livePos[edge.b * 3];
+            const by = livePos[edge.b * 3 + 1];
+            const bz = livePos[edge.b * 3 + 2];
+
+            edgePositions[i6] = ax;
+            edgePositions[i6 + 1] = ay;
+            edgePositions[i6 + 2] = az;
+            edgePositions[i6 + 3] = ax + (bx - ax) * drawU;
+            edgePositions[i6 + 4] = ay + (by - ay) * drawU;
+            edgePositions[i6 + 5] = az + (bz - az) * drawU;
+
+            const intensity = drawU;
+            const r = edge.isRibbon ? 1.0 * intensity : 1.0 * intensity;
+            const g = edge.isRibbon ? 0.34 * intensity : 0.85 * intensity;
+            const b = edge.isRibbon ? 0.42 * intensity : 0.56 * intensity;
+            edgeColors[i6] = r;
+            edgeColors[i6 + 1] = g;
+            edgeColors[i6 + 2] = b;
+            edgeColors[i6 + 3] = r * 1.05;
+            edgeColors[i6 + 4] = g * 1.05;
+            edgeColors[i6 + 5] = b * 1.05;
+          }
+          edgePosAttr.needsUpdate = true;
+          edgeColAttr.needsUpdate = true;
+          connectionMat.opacity = clamp(frame.asciiOpacity * connectP * 0.86, 0, 0.9);
+        }
       }
 
       // Feathered Light Beam & Box Solidification Flash
@@ -712,9 +868,9 @@ export function createSpacePrologueActor(): SpacePrologueActor {
       light.position.copy(seedPos).add(new THREE.Vector3(0, 0.65, 0.4));
       light.intensity = clamp(
         frame.lightCoreIntensity * 2.2 +
-        frame.groundPoolOpacity * 2.4 +
-        frame.beamIntensity * 6.5 +
-        frame.flashIntensity * 4.2,
+          frame.groundPoolOpacity * 2.4 +
+          frame.beamIntensity * 6.5 +
+          frame.flashIntensity * 4.2,
         0,
         12
       );
@@ -741,6 +897,8 @@ export function createSpacePrologueActor(): SpacePrologueActor {
       asciiQuadGeo.dispose();
       asciiMat.dispose();
       asciiMesh.dispose();
+      connectionGeo.dispose();
+      connectionMat.dispose();
     },
   };
 }
