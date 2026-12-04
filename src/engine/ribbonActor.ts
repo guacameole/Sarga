@@ -224,6 +224,9 @@ export function createRibbonActor(
   const mirrorDir: 1 | -1 = randA < 0.5 ? 1 : -1;
 
   const fabricTextures = createFabricTextures();
+  const epBirthGlowColor = new THREE.Color('#ffdf9e');
+  const epCrimsonGlowColor = new THREE.Color('#5a0814');
+
   const satinMat = new THREE.MeshPhysicalMaterial({
     map: fabricTextures.colorMap,
     bumpMap: fabricTextures.bumpMap,
@@ -231,6 +234,8 @@ export function createRibbonActor(
     roughnessMap: fabricTextures.roughnessMap,
     roughness: 0.68,
     metalness: 0.0,
+    emissive: new THREE.Color('#000000'),
+    emissiveIntensity: 0,
     specularIntensity: 0.24,
     sheen: 0.45,
     sheenRoughness: 0.55,
@@ -778,6 +783,8 @@ export function createRibbonActor(
       }
 
       satinMat.opacity = 1;
+      satinMat.emissiveIntensity = 0;
+      satinMat.depthWrite = true;
       const inBoxRegion = stage.tenthCardJourneyProgress < 0.05;
       bandMesh.receiveShadow = inBoxRegion;
       bandMesh.castShadow = inBoxRegion;
@@ -922,18 +929,26 @@ export function createRibbonActor(
         const sweepSig = smoothstep(clamp((epilogueP - 0.58) / 0.32, 0, 1));
         const exitSky = smoothstep(clamp((epilogueP - 0.84) / 0.16, 0, 1));
 
-        const headRaw =
-          0.02 + 0.62 * ascendLead + 0.19 * sweepSig + 0.32 * exitSky;
-        const tailPos = clamp(headRaw - 0.19, 0, 0.992);
-        const headClamped = clamp(headRaw, tailPos + 0.01, 1);
-        satinMat.opacity = 1 - smoothstep((epilogueP - 0.88) / 0.1);
+        const birthFade = smoothstep(clamp(epilogueP / 0.24, 0, 1));
+        const birthWarmth = 1 - smoothstep(clamp(epilogueP / 0.36, 0, 1));
+        const exitFade = 1 - smoothstep(clamp((epilogueP - 0.88) / 0.1, 0, 1));
 
+        const headRaw = 0.64 * ascendLead + 0.19 * sweepSig + 0.32 * exitSky;
+        const tailPos = clamp(headRaw - 0.19, 0, 0.992);
+        const headClamped = clamp(headRaw, tailPos + 0.004, 1);
+
+        satinMat.opacity = birthFade * exitFade;
+        satinMat.depthWrite = birthFade > 0.85;
+        satinMat.emissive.lerpColors(epCrimsonGlowColor, epBirthGlowColor, birthWarmth);
+        satinMat.emissiveIntensity = THREE.MathUtils.lerp(0.06, 1.55, birthWarmth);
+
+        const birthWidth = THREE.MathUtils.lerp(0.14, 1.0, smoothstep(clamp(epilogueP / 0.28, 0, 1)));
         extrudeCameraStreamer(
           epilogueCurve,
           tailPos,
           headClamped,
           epilogueP * 7.5 + elapsed * 3.2,
-          (u) => 0.062 * (0.2 + 0.8 * Math.sin(u * Math.PI)),
+          (u) => 0.062 * birthWidth * Math.pow(Math.sin(u * Math.PI), 0.72),
           false
         );
 
