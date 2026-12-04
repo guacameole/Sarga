@@ -612,33 +612,34 @@ export function mountAsciiBoxScene(
         const pushInU = stage.signatureRevealProgress;
         const sigPushDist =
           pushInU * pushInU * (3 - 2 * pushInU) * (camera.aspect < 0.85 ? 0.36 : 0.48);
-        const orbitSide = camera.aspect < 0.85 ? 2.55 : 3.65;
+        const sweepSide = camera.aspect < 0.85 ? 1.05 : 1.45;
         const cx = EPILOGUE_CENTER.x;
         const cz = EPILOGUE_CENTER.z;
         const dy = DARSHAN_SANCTUARY_CENTER.y;
         const ey = EPILOGUE_CENTER.y;
 
-        // Beat 1 -> Beat 2 -> Beat 3 ("The Altar Tilt-Up"):
-        // E0 (Darshan settle) -> E1 (Oblique low eclipse orbit) -> E2 (Mandala horizon crane) -> E3 (Zenith sweep) -> E4 (Title-card push-in)
+        // Beat 1 -> Beat 2 -> Beat 3:
+        // E0 (Darshan) -> E1 (Centered gentle pullback watching Darshan & Chakra merge into starlight) ->
+        // E2 (Sweeping crane ascent following the ribbon emerging from that light) -> E3 (Zenith arc) -> E4 (Signature push-in)
         epCamCtrlPts[0].set(
           DARSHAN_SANCTUARY_CENTER.x + pointerX * 0.14 * motionScale,
           dy + pointerY * 0.09 * motionScale,
           DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist
         );
         epCamCtrlPts[1].set(
-          cx + orbitSide,
-          dy - 0.85,
-          cz + sanctuaryDist * 0.82
+          cx + sweepSide * 0.25,
+          dy + 0.35,
+          cz + sanctuaryDist + 1.15
         );
         epCamCtrlPts[2].set(
-          cx + orbitSide * 0.48,
-          THREE.MathUtils.lerp(dy, ey, 0.44),
-          cz + THREE.MathUtils.lerp(sanctuaryDist, epDist, 0.52) + 0.85
+          cx + sweepSide,
+          THREE.MathUtils.lerp(dy, ey, 0.46),
+          cz + THREE.MathUtils.lerp(sanctuaryDist, epDist, 0.48) + 1.35
         );
         epCamCtrlPts[3].set(
-          cx - orbitSide * 0.16,
+          cx - sweepSide * 0.22,
           THREE.MathUtils.lerp(dy, ey, 0.88),
-          cz + epDist + 0.5
+          cz + epDist + 0.55
         );
         epCamCtrlPts[4].set(
           cx + pointerX * 0.14 * motionScale,
@@ -647,14 +648,14 @@ export function mountAsciiBoxScene(
         );
 
         epLookCtrlPts[0].copy(DARSHAN_SANCTUARY_CENTER);
-        epLookCtrlPts[1].set(cx, dy + 0.25, cz - 0.2);
-        epLookCtrlPts[2].set(cx + orbitSide * 0.12, THREE.MathUtils.lerp(dy, ey, 0.6), cz);
+        epLookCtrlPts[1].set(cx, dy + 0.25, cz);
+        epLookCtrlPts[2].set(cx + sweepSide * 0.18, THREE.MathUtils.lerp(dy, ey, 0.58), cz);
         epLookCtrlPts[3].set(cx, THREE.MathUtils.lerp(dy, ey, 0.96), cz);
         epLookCtrlPts[4].copy(EPILOGUE_CENTER);
 
         epilogueCamCurve.getPoint(epCamU, camera.position);
         epilogueLookCurve.getPoint(epCamU, finalLookTarget);
-        epBankRoll = -Math.sin(epCamU * Math.PI) * 0.042 * motionScale;
+        epBankRoll = -Math.sin(epCamU * Math.PI) * 0.028 * motionScale;
       }
       camera.lookAt(finalLookTarget);
       if (Math.abs(epBankRoll) > 0.0001) {

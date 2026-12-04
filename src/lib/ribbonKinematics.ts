@@ -146,10 +146,10 @@ export function buildBoxAndSpiralTrackPoints(
 }
 
 /**
- * Single sweeping celestial comet trajectory for the "Altar Tilt-Up" finale:
- * ignites from the glowing Chakra heart once Darshan bows open, arcs gracefully
- * right and forward over the mandala horizon, and curves cleanly lower-left
- * beneath `epilogueCenter` to etch `"Ahammed Yusuf B"`.
+ * Epilogue light-born ribbon path:
+ * emerges cleanly from the heart of the converged Darshan + Chakra starlight orb,
+ * sweeps forward and gracefully across the sky vault along a sinuous crane arc,
+ * and arrives lower-left beneath `epilogueCenter` to reveal `"Ahammed Yusuf B"`.
  */
 export function sampleEpilogueCometPoint(
   uComet: number,
@@ -161,10 +161,10 @@ export function sampleEpilogueCometPoint(
   return {
     x:
       lerp(darshanCenter.x, epilogueCenter.x - 1.92, s) +
-      Math.sin(t * Math.PI) * 2.35,
+      Math.sin(t * Math.PI) * 1.65,
     y: lerp(darshanCenter.y, epilogueCenter.y - 0.88, s),
     z:
-      lerp(darshanCenter.z - 0.15, epilogueCenter.z + 0.25, s) +
-      Math.sin(t * Math.PI * 0.85) * 2.1,
+      lerp(darshanCenter.z + 0.12, epilogueCenter.z + 0.25, s) +
+      Math.sin(t * Math.PI * 0.9) * 2.15,
   };
 }

@@ -775,35 +775,31 @@ export function createDarshanPamphletActor(initialFonts: {
       const gentleFloat =
         Math.sin(elapsed * 1.15) * 0.025 * smoothJourney * (1 - avgOpen * 0.6);
 
-      const epBowU = smoothstep(clamp(stage.epilogueCameraProgress / 0.44, 0, 1));
-      const epFade = 1 - smoothstep(clamp((epBowU - 0.18) / 0.72, 0, 1));
-      rootGroup.visible = epFade > 0.004;
-      coverMat.opacity = epFade;
-      letterMat.opacity = epFade;
-      backDarkMat.opacity = epFade;
-      letterMat.emissiveIntensity = 0.18 + epBowU * 0.45 * epFade;
+      const epLightU = smoothstep(clamp(stage.epilogueCameraProgress / 0.38, 0, 1));
+      const epCondense = 1 - smoothstep(clamp((epLightU - 0.12) / 0.85, 0, 1));
+      rootGroup.visible = epCondense > 0.004;
+      coverMat.opacity = epCondense;
+      letterMat.opacity = epCondense;
+      backDarkMat.opacity = epCondense;
+      letterMat.emissiveIntensity = 0.18 + epLightU * 2.4;
 
       rootGroup.position
         .copy(flightPos)
         .addScaledVector(camUp, panOffsetUp + gentleFloat);
-      rootGroup.position.z -= epBowU * 0.42;
-      rootGroup.scale.setScalar(finalScale);
+      // Condense smoothly inward into the blazing Chakra heart without tilting back
+      rootGroup.scale.setScalar(finalScale * THREE.MathUtils.lerp(1, 0.24, epLightU));
 
-      // Orientation: rests flat -> banks heroically during space flight -> holds fixed world sanctuary pose during Altar Tilt-Up bow
+      // Orientation: rests flat -> banks heroically during space flight -> stays upright facing camera as it dissolves into light
       const orientMix = smoothstep(clamp((smoothJourney - 0.22) / 0.65, 0, 1));
       const flightBank = Math.sin(smoothJourney * Math.PI);
       const shakeRoll = -smoothTremor * 0.35;
       wobbleEuler.set(
-        flightBank * -0.18 - epBowU * 0.88,
+        flightBank * -0.18,
         flightBank * 0.24,
         flightBank * -0.16 + shakeRoll
       );
       wobbleQuat.setFromEuler(wobbleEuler);
-      if (stage.epilogueCameraProgress > 0.001) {
-        targetQuat.copy(faceCamOffset).multiply(wobbleQuat);
-      } else {
-        targetQuat.copy(camera.quaternion).multiply(faceCamOffset).multiply(wobbleQuat);
-      }
+      targetQuat.copy(camera.quaternion).multiply(faceCamOffset).multiply(wobbleQuat);
       rootGroup.quaternion.slerpQuaternions(trayWorldQuat, targetQuat, orientMix);
 
       if (smoothJourney <= 0.001) {

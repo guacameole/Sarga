@@ -369,7 +369,7 @@ export function createChakraRevealActor(
       targetAnchor,
     }) => {
       const epExitFade =
-        1 - smoothstep(clamp((epilogueCameraProgress - 0.56) / 0.38, 0, 1));
+        1 - smoothstep(clamp((epilogueCameraProgress - 0.52) / 0.34, 0, 1));
       if (chakraProgress <= 0.002 || epExitFade <= 0.004) {
         group.visible = false;
         light.intensity = 0;
@@ -392,11 +392,7 @@ export function createChakraRevealActor(
         .copy(targetWorld)
         .addScaledVector(camRight, entryXOffset * oneMinus * oneMinus)
         .addScaledVector(camUp, entryYOffset * oneMinus);
-      if (epilogueCameraProgress > 0.001) {
-        group.quaternion.identity();
-      } else {
-        group.quaternion.copy(camera.quaternion);
-      }
+      group.quaternion.copy(camera.quaternion);
 
       light.position
         .copy(group.position)
@@ -431,45 +427,50 @@ export function createChakraRevealActor(
       frontOuterMat.opacity = clamp(frontAlpha * 0.9, 0, 0.92);
       frontInnerMat.opacity = clamp(frontAlpha * 0.88, 0, 0.9);
 
-      const eclipseFlare =
-        smoothstep(clamp(epilogueCameraProgress / 0.25, 0, 1)) *
-        (1 - smoothstep(clamp((epilogueCameraProgress - 0.32) / 0.42, 0, 1)));
+      // Converge rings inward into one radiant golden light star (epilogue 0..0.36) before ribbon bursts forth
+      const convergeU = smoothstep(clamp(epilogueCameraProgress / 0.36, 0, 1));
+      const starPulse =
+        smoothstep(clamp((epilogueCameraProgress - 0.08) / 0.24, 0, 1)) *
+        (1 - smoothstep(clamp((epilogueCameraProgress - 0.42) / 0.38, 0, 1)));
+      const ringSpinBoost = convergeU * 3.8;
 
       const backEnter = smoothstep(clamp((chakraProgress - 0.38) / 0.32, 0, 1));
       const backAlpha =
-        backEnter * (0.36 + settleProgress * 0.24 + eclipseFlare * 0.28) * epExitFade;
-      const backScale =
-        THREE.MathUtils.lerp(0.95, 1.48, backEnter) +
-        settleProgress * 0.25 +
-        eclipseFlare * 0.22;
+        backEnter * (0.36 + settleProgress * 0.24) * (1 - convergeU * 0.85) * epExitFade;
+      const baseBackScale =
+        THREE.MathUtils.lerp(0.95, 1.48, backEnter) + settleProgress * 0.25;
+      const backScale = THREE.MathUtils.lerp(baseBackScale, 0.16, convergeU);
 
       // Strictly placed deeper (-Z along local group looking toward camera = away from camera!)
       backOuterMesh.position.set(0, 0, -0.55);
       backInnerMesh.position.set(0, 0, -0.52);
       backOuterMesh.scale.setScalar(backScale);
       backInnerMesh.scale.setScalar(backScale);
-      backOuterMesh.rotation.z = rotSpin * 0.6;
-      backInnerMesh.rotation.z = -rotSpin * 0.85;
-      backOuterMat.opacity = clamp(backAlpha, 0, 0.82);
-      backInnerMat.opacity = clamp(backAlpha * 0.94, 0, 0.78);
+      backOuterMesh.rotation.z = rotSpin * 0.6 + ringSpinBoost;
+      backInnerMesh.rotation.z = -rotSpin * 0.85 - ringSpinBoost * 1.3;
+      backOuterMat.opacity = clamp(backAlpha, 0, 0.72);
+      backInnerMat.opacity = clamp(backAlpha * 0.94, 0, 0.68);
 
-      flashMesh.position.set(0, 0, 0.3);
-      flashMesh.scale.setScalar(0.28 + Math.max(flashEnv, eclipseFlare * 0.75) * 1.45);
-      flashMesh.rotation.z = elapsed * 0.22;
+      // Central star orb: grows crisp & bright as Chakra + Darshan converge into pure light
+      flashMesh.position.set(0, 0, 0.18);
+      flashMesh.scale.setScalar(
+        0.28 + flashEnv * 1.45 + starPulse * 1.15
+      );
+      flashMesh.rotation.z = elapsed * 0.22 + convergeU * 1.6;
       flashMat.opacity = clamp(
-        (flashEnv * 0.78 + frontAlpha * 0.24 + eclipseFlare * 0.48) * epExitFade,
+        (flashEnv * 0.78 + frontAlpha * 0.24 + starPulse * 0.96) * epExitFade,
         0,
-        0.92
+        0.98
       );
 
-      waveMesh.position.set(0, 0, 0.28);
-      waveMesh.scale.setScalar(0.2 + waveU * 2.0);
-      waveMat.opacity = clamp(waveFade * 0.62 * epExitFade, 0, 0.68);
+      waveMesh.position.set(0, 0, 0.2);
+      waveMesh.scale.setScalar(0.2 + waveU * 2.0 + convergeU * 0.45);
+      waveMat.opacity = clamp((waveFade * 0.62 + starPulse * 0.42) * epExitFade, 0, 0.78);
 
       light.intensity = clamp(
-        (descendMix * 2.0 + flashEnv * 5.8 + backEnter * 1.8 + eclipseFlare * 3.6) * epExitFade,
+        (descendMix * 2.0 + flashEnv * 5.8 + backEnter * 1.8 + starPulse * 6.5) * epExitFade,
         0,
-        9.5
+        11
       );
     },
     dispose: () => {
