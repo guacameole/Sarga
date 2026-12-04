@@ -352,112 +352,106 @@ export function createRibbonActor(
     0.5
   );
 
-  // Ribbon-as-Quill stardust trail: soft radial-glow motes shed from the ribbon tip
-  // as it sweeps across the signature, drifting upward into the night sky.
-  const STARDUST_COUNT = 64;
-  const stardustCanvas = document.createElement('canvas');
-  stardustCanvas.width = 32;
-  stardustCanvas.height = 32;
-  const sdCtx = stardustCanvas.getContext('2d');
-  if (sdCtx) {
-    const grad = sdCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
-    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    grad.addColorStop(0.35, 'rgba(255, 240, 200, 0.85)');
-    grad.addColorStop(0.7, 'rgba(255, 190, 130, 0.25)');
-    grad.addColorStop(1, 'rgba(255, 160, 120, 0)');
-    sdCtx.fillStyle = grad;
-    sdCtx.fillRect(0, 0, 32, 32);
-  }
-  const stardustTex = new THREE.CanvasTexture(stardustCanvas);
-  const stardustPositions = new Float32Array(STARDUST_COUNT * 3);
-  const stardustColors = new Float32Array(STARDUST_COUNT * 3);
-  const stardustVel = new Float32Array(STARDUST_COUNT * 3);
-  const stardustLife = new Float32Array(STARDUST_COUNT);
-  const stardustMaxLife = new Float32Array(STARDUST_COUNT);
-  const stardustBaseColor = new Float32Array(STARDUST_COUNT * 3);
-  let stardustCursor = 0;
-  let prevEpilogueHeadU = -1;
-  const _stardustTip = new THREE.Vector3();
+  // Epilogue Ribbon Tip Star: luminous 4-point star + warm champagne halo rising out of
+  // Darshan's converged light and gliding at the ribbon tip to reveal "Ahammed Yusuf B".
+  const epStarCanvas = document.createElement('canvas');
+  epStarCanvas.width = 128;
+  epStarCanvas.height = 128;
+  const esCtx = epStarCanvas.getContext('2d');
+  if (esCtx) {
+    const c = 64;
+    esCtx.clearRect(0, 0, 128, 128);
+    const coreGrad = esCtx.createRadialGradient(c, c, 0, c, c, 54);
+    coreGrad.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+    coreGrad.addColorStop(0.16, 'rgba(255, 244, 210, 0.95)');
+    coreGrad.addColorStop(0.42, 'rgba(255, 210, 136, 0.42)');
+    coreGrad.addColorStop(1.0, 'rgba(255, 175, 105, 0.0)');
+    esCtx.fillStyle = coreGrad;
+    esCtx.fillRect(0, 0, 128, 128);
 
-  const stardustGeo = new THREE.BufferGeometry();
-  stardustGeo.setAttribute(
-    'position',
-    new THREE.BufferAttribute(stardustPositions, 3)
-  );
-  stardustGeo.setAttribute(
-    'color',
-    new THREE.BufferAttribute(stardustColors, 3)
-  );
-  const stardustMat = new THREE.PointsMaterial({
-    size: 0.11,
-    map: stardustTex,
-    vertexColors: true,
+    // Primary crisp 4-point diamond star rays
+    esCtx.save();
+    esCtx.translate(c, c);
+    for (const rot of [0, Math.PI * 0.5]) {
+      esCtx.save();
+      esCtx.rotate(rot);
+      const rayGrad = esCtx.createLinearGradient(-60, 0, 60, 0);
+      rayGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+      rayGrad.addColorStop(0.45, 'rgba(255, 248, 224, 0.85)');
+      rayGrad.addColorStop(0.5, 'rgba(255, 255, 255, 1.0)');
+      rayGrad.addColorStop(0.55, 'rgba(255, 248, 224, 0.85)');
+      rayGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0)');
+      esCtx.fillStyle = rayGrad;
+      esCtx.beginPath();
+      esCtx.moveTo(-60, 0);
+      esCtx.quadraticCurveTo(0, -3.4, 60, 0);
+      esCtx.quadraticCurveTo(0, 3.4, -60, 0);
+      esCtx.fill();
+      esCtx.restore();
+    }
+    // Delicate diagonal accents
+    for (const rot of [Math.PI * 0.25, -Math.PI * 0.25]) {
+      esCtx.save();
+      esCtx.rotate(rot);
+      const diagGrad = esCtx.createLinearGradient(-34, 0, 34, 0);
+      diagGrad.addColorStop(0.0, 'rgba(255, 240, 200, 0)');
+      diagGrad.addColorStop(0.5, 'rgba(255, 240, 200, 0.45)');
+      diagGrad.addColorStop(1.0, 'rgba(255, 240, 200, 0)');
+      esCtx.fillStyle = diagGrad;
+      esCtx.beginPath();
+      esCtx.moveTo(-34, 0);
+      esCtx.quadraticCurveTo(0, -1.8, 34, 0);
+      esCtx.quadraticCurveTo(0, 1.8, -34, 0);
+      esCtx.fill();
+      esCtx.restore();
+    }
+    esCtx.restore();
+  }
+  const epStarTex = new THREE.CanvasTexture(epStarCanvas);
+  epStarTex.colorSpace = THREE.SRGBColorSpace;
+
+  const epHaloCanvas = document.createElement('canvas');
+  epHaloCanvas.width = 64;
+  epHaloCanvas.height = 64;
+  const ehCtx = epHaloCanvas.getContext('2d');
+  if (ehCtx) {
+    const grad = ehCtx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0.0, 'rgba(255, 236, 188, 0.85)');
+    grad.addColorStop(0.38, 'rgba(255, 198, 128, 0.34)');
+    grad.addColorStop(1.0, 'rgba(255, 160, 100, 0)');
+    ehCtx.fillStyle = grad;
+    ehCtx.fillRect(0, 0, 64, 64);
+  }
+  const epHaloTex = new THREE.CanvasTexture(epHaloCanvas);
+  epHaloTex.colorSpace = THREE.SRGBColorSpace;
+
+  const _epTipPos = new THREE.Vector3();
+  const epTipHaloMat = new THREE.SpriteMaterial({
+    map: epHaloTex,
+    color: '#ffe4ad',
     transparent: true,
+    opacity: 0,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
-    sizeAttenuation: true,
+    depthTest: false,
   });
-  const epilogueStardust = new THREE.Points(stardustGeo, stardustMat);
-  epilogueStardust.frustumCulled = false;
-  epilogueStardust.visible = false;
-  group.add(epilogueStardust);
+  const epilogueTipHalo = new THREE.Sprite(epTipHaloMat);
+  epilogueTipHalo.renderOrder = 15;
+  epilogueTipHalo.visible = false;
 
-  const spawnStardustMote = (origin: THREE.Vector3, isGoldBias: boolean) => {
-    const i = stardustCursor;
-    stardustCursor = (stardustCursor + 1) % STARDUST_COUNT;
-    const i3 = i * 3;
-    stardustPositions[i3] = origin.x + (Math.random() - 0.5) * 0.06;
-    stardustPositions[i3 + 1] = origin.y + (Math.random() - 0.5) * 0.06;
-    stardustPositions[i3 + 2] = origin.z + (Math.random() - 0.5) * 0.04;
-    stardustVel[i3] = (Math.random() - 0.5) * 0.14;
-    stardustVel[i3 + 1] = 0.14 + Math.random() * 0.22;
-    stardustVel[i3 + 2] = (Math.random() - 0.5) * 0.06;
-    const maxL = 1.15 + Math.random() * 0.75;
-    stardustLife[i] = maxL;
-    stardustMaxLife[i] = maxL;
-    if (isGoldBias || Math.random() < 0.72) {
-      // Warm champagne gold
-      stardustBaseColor[i3] = 1.0;
-      stardustBaseColor[i3 + 1] = 0.86;
-      stardustBaseColor[i3 + 2] = 0.58;
-    } else {
-      // Luminous crimson-rose
-      stardustBaseColor[i3] = 1.0;
-      stardustBaseColor[i3 + 1] = 0.36;
-      stardustBaseColor[i3 + 2] = 0.45;
-    }
-  };
-
-  const updateStardust = (stepDt: number) => {
-    let anyAlive = false;
-    for (let i = 0; i < STARDUST_COUNT; i++) {
-      const life = stardustLife[i];
-      const i3 = i * 3;
-      if (life > 0) {
-        anyAlive = true;
-        const nextLife = Math.max(0, life - stepDt);
-        stardustLife[i] = nextLife;
-        stardustVel[i3 + 1] += 0.045 * stepDt;
-        stardustPositions[i3] += stardustVel[i3] * stepDt;
-        stardustPositions[i3 + 1] += stardustVel[i3 + 1] * stepDt;
-        stardustPositions[i3 + 2] += stardustVel[i3 + 2] * stepDt;
-        const u = 1 - nextLife / stardustMaxLife[i];
-        const fade = Math.sin(u * Math.PI) * (1 - u * 0.35);
-        stardustColors[i3] = stardustBaseColor[i3] * fade;
-        stardustColors[i3 + 1] = stardustBaseColor[i3 + 1] * fade;
-        stardustColors[i3 + 2] = stardustBaseColor[i3 + 2] * fade;
-      } else {
-        stardustColors[i3] = 0;
-        stardustColors[i3 + 1] = 0;
-        stardustColors[i3 + 2] = 0;
-      }
-    }
-    epilogueStardust.visible = anyAlive;
-    if (anyAlive) {
-      stardustGeo.attributes.position.needsUpdate = true;
-      stardustGeo.attributes.color.needsUpdate = true;
-    }
-  };
+  const epTipStarMat = new THREE.SpriteMaterial({
+    map: epStarTex,
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    depthTest: false,
+  });
+  const epilogueTipStar = new THREE.Sprite(epTipStarMat);
+  epilogueTipStar.renderOrder = 16;
+  epilogueTipStar.visible = false;
+  group.add(epilogueTipHalo, epilogueTipStar);
 
   // Reusable 10-station lasso corral sweeping wide around the hovering keepsake cloud back down to the box
   const gatherCtrlPts: THREE.Vector3[] = Array.from(
@@ -924,16 +918,16 @@ export function createRibbonActor(
         epilogueCurve.arcLengthDivisions = 360;
         epilogueCurve.updateArcLengths();
 
-        // Sync comet ascent (0.00..0.62), signature underline sweep (0.58..0.90), and luminous sky fade exit (0.84..1.00)
+        // Sync comet ascent (0.00..0.62), signature underline sweep lockstep with signatureRevealProgress (0.62..0.96), and exit (0.90..1.00)
         const ascendLead = smoothstep(clamp(epilogueP / 0.62, 0, 1));
-        const sweepSig = smoothstep(clamp((epilogueP - 0.58) / 0.32, 0, 1));
-        const exitSky = smoothstep(clamp((epilogueP - 0.84) / 0.16, 0, 1));
+        const sweepSig = smoothstep(clamp((epilogueP - 0.62) / 0.34, 0, 1));
+        const exitSky = smoothstep(clamp((epilogueP - 0.9) / 0.1, 0, 1));
 
         const birthFade = smoothstep(clamp(epilogueP / 0.24, 0, 1));
         const birthWarmth = 1 - smoothstep(clamp(epilogueP / 0.36, 0, 1));
-        const exitFade = 1 - smoothstep(clamp((epilogueP - 0.88) / 0.1, 0, 1));
+        const exitFade = 1 - smoothstep(clamp((epilogueP - 0.9) / 0.09, 0, 1));
 
-        const headRaw = 0.64 * ascendLead + 0.19 * sweepSig + 0.32 * exitSky;
+        const headRaw = 0.66 * ascendLead + 0.15 * sweepSig + 0.24 * exitSky;
         const tailPos = clamp(headRaw - 0.19, 0, 0.992);
         const headClamped = clamp(headRaw, tailPos + 0.004, 1);
 
@@ -952,23 +946,29 @@ export function createRibbonActor(
           false
         );
 
-        // Emit warm champagne-gold & rose stardust motes from the comet head along ascent & signature trace
-        const moved =
-          prevEpilogueHeadU < 0 || Math.abs(headClamped - prevEpilogueHeadU) > 0.0004;
-        prevEpilogueHeadU = headClamped;
-        if (moved && epilogueP < 0.985) {
-          epilogueCurve.getPointAt(headClamped, _stardustTip);
-          const inSigSweep = epilogueP >= 0.54;
-          const burstCount = inSigSweep ? 2 : 1;
-          for (let m = 0; m < burstCount; m++) {
-            spawnStardustMote(_stardustTip, inSigSweep);
-          }
-        }
-        updateStardust(dt);
+        // Glowing Star of Light riding smoothly at the ribbon's leading tip
+        epilogueCurve.getPointAt(headClamped, _epTipPos);
+        const starGate =
+          smoothstep(clamp(epilogueP / 0.12, 0, 1)) *
+          (1 - smoothstep(clamp((epilogueP - 0.88) / 0.1, 0, 1)));
+        const birthStarBoost = 1 - smoothstep(clamp(epilogueP / 0.32, 0, 1));
+        const starPulse = 1 + 0.08 * Math.sin(elapsed * 5.2);
+        const starScale = (0.38 + 0.24 * birthStarBoost) * starPulse;
+        const haloScale = (0.58 + 0.34 * birthStarBoost) * starPulse;
+
+        epilogueTipStar.visible = starGate > 0.004;
+        epilogueTipHalo.visible = starGate > 0.004;
+        epilogueTipStar.position.copy(_epTipPos);
+        epilogueTipHalo.position.copy(_epTipPos);
+        epilogueTipStar.scale.set(starScale, starScale, 1);
+        epilogueTipHalo.scale.set(haloScale, haloScale, 1);
+        epTipStarMat.rotation = elapsed * 0.45;
+        epTipStarMat.opacity = clamp(starGate * 0.96, 0, 1);
+        epTipHaloMat.opacity = clamp(starGate * (0.62 + 0.32 * birthStarBoost), 0, 1);
         return;
       }
-      prevEpilogueHeadU = -1;
-      updateStardust(dt);
+      epilogueTipStar.visible = false;
+      epilogueTipHalo.visible = false;
 
       if (darshanTryActive && darshanTryTarget) {
         group.position.set(0, 0, 0);
@@ -1532,9 +1532,10 @@ export function createRibbonActor(
       bandGeo.dispose();
       satinMat.dispose();
       fabricTextures.dispose();
-      stardustGeo.dispose();
-      stardustMat.dispose();
-      stardustTex.dispose();
+      epStarTex.dispose();
+      epHaloTex.dispose();
+      epTipStarMat.dispose();
+      epTipHaloMat.dispose();
     },
   };
 }
