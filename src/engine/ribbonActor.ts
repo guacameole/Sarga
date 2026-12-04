@@ -936,7 +936,7 @@ export function createRibbonActor(
         const exitFade = 1 - smoothstep(clamp((epilogueP - 0.9) / 0.09, 0, 1));
 
         const headRaw = 0.66 * ascendLead + 0.15 * sweepSig + 0.24 * exitSky;
-        const tailPos = clamp(headRaw - 0.29, 0, 0.992);
+        const tailPos = clamp(headRaw - 0.19, 0, 0.992);
         const headClamped = clamp(headRaw, tailPos + 0.004, 1);
 
         satinMat.opacity = birthFade * exitFade;
@@ -1456,7 +1456,7 @@ export function createRibbonActor(
       // Fraction of full world curve occupied by the box-wrapped loop (`u_tail=0..u_head=wrapSpan`)
       const ribbonFracLen = clamp(localWrapLen / Math.max(0.1, totalCurveLen), 0.12, 0.45);
       // Translate the full ribbon segment offscreen with zero t=1 vertex clamping and fade tail smoothly
-      const glideWidthFactor = 1 - smoothstep((smoothUnwrap - 0.12) / 0.5) * 0.35;
+      const glideWidthFactor = 1 + smoothstep((smoothUnwrap - 0.06) / 0.45) * 0.62;
       const activeSpan = ribbonFracLen * glideWidthFactor;
       const tailStart = smoothUnwrap * (1 - activeSpan);
       satinMat.opacity = 1 - smoothstep((smoothUnwrap - 0.84) / 0.14);
