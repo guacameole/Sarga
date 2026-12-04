@@ -574,7 +574,7 @@ export function createSpacePrologueActor(): SpacePrologueActor {
         camera.getWorldDirection(camForward);
         const headU = clamp(frame.flightU, 0.004, 1);
         const tailT = clamp(headU / 0.25, 0, 1);
-        const tailSpan = 0.38 * tailT * tailT * (3 - 2 * tailT);
+        const tailSpan = 0.5 * tailT * tailT * (3 - 2 * tailT);
         const tailStartU = Math.max(0, headU - tailSpan);
 
         const posAttr = trailGeo.getAttribute('position') as THREE.BufferAttribute;

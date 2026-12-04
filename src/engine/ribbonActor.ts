@@ -936,7 +936,7 @@ export function createRibbonActor(
         const exitFade = 1 - smoothstep(clamp((epilogueP - 0.9) / 0.09, 0, 1));
 
         const headRaw = 0.66 * ascendLead + 0.15 * sweepSig + 0.24 * exitSky;
-        const tailPos = clamp(headRaw - 0.19, 0, 0.992);
+        const tailPos = clamp(headRaw - 0.29, 0, 0.992);
         const headClamped = clamp(headRaw, tailPos + 0.004, 1);
 
         satinMat.opacity = birthFade * exitFade;
