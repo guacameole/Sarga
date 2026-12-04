@@ -348,6 +348,113 @@ export function createRibbonActor(
     0.5
   );
 
+  // Ribbon-as-Quill stardust trail: soft radial-glow motes shed from the ribbon tip
+  // as it sweeps across the signature, drifting upward into the night sky.
+  const STARDUST_COUNT = 64;
+  const stardustCanvas = document.createElement('canvas');
+  stardustCanvas.width = 32;
+  stardustCanvas.height = 32;
+  const sdCtx = stardustCanvas.getContext('2d');
+  if (sdCtx) {
+    const grad = sdCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+    grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    grad.addColorStop(0.35, 'rgba(255, 240, 200, 0.85)');
+    grad.addColorStop(0.7, 'rgba(255, 190, 130, 0.25)');
+    grad.addColorStop(1, 'rgba(255, 160, 120, 0)');
+    sdCtx.fillStyle = grad;
+    sdCtx.fillRect(0, 0, 32, 32);
+  }
+  const stardustTex = new THREE.CanvasTexture(stardustCanvas);
+  const stardustPositions = new Float32Array(STARDUST_COUNT * 3);
+  const stardustColors = new Float32Array(STARDUST_COUNT * 3);
+  const stardustVel = new Float32Array(STARDUST_COUNT * 3);
+  const stardustLife = new Float32Array(STARDUST_COUNT);
+  const stardustMaxLife = new Float32Array(STARDUST_COUNT);
+  const stardustBaseColor = new Float32Array(STARDUST_COUNT * 3);
+  let stardustCursor = 0;
+  let prevEpilogueHeadU = -1;
+  const _stardustTip = new THREE.Vector3();
+
+  const stardustGeo = new THREE.BufferGeometry();
+  stardustGeo.setAttribute(
+    'position',
+    new THREE.BufferAttribute(stardustPositions, 3)
+  );
+  stardustGeo.setAttribute(
+    'color',
+    new THREE.BufferAttribute(stardustColors, 3)
+  );
+  const stardustMat = new THREE.PointsMaterial({
+    size: 0.11,
+    map: stardustTex,
+    vertexColors: true,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const epilogueStardust = new THREE.Points(stardustGeo, stardustMat);
+  epilogueStardust.frustumCulled = false;
+  epilogueStardust.visible = false;
+  group.add(epilogueStardust);
+
+  const spawnStardustMote = (origin: THREE.Vector3, isGoldBias: boolean) => {
+    const i = stardustCursor;
+    stardustCursor = (stardustCursor + 1) % STARDUST_COUNT;
+    const i3 = i * 3;
+    stardustPositions[i3] = origin.x + (Math.random() - 0.5) * 0.06;
+    stardustPositions[i3 + 1] = origin.y + (Math.random() - 0.5) * 0.06;
+    stardustPositions[i3 + 2] = origin.z + (Math.random() - 0.5) * 0.04;
+    stardustVel[i3] = (Math.random() - 0.5) * 0.14;
+    stardustVel[i3 + 1] = 0.14 + Math.random() * 0.22;
+    stardustVel[i3 + 2] = (Math.random() - 0.5) * 0.06;
+    const maxL = 1.15 + Math.random() * 0.75;
+    stardustLife[i] = maxL;
+    stardustMaxLife[i] = maxL;
+    if (isGoldBias || Math.random() < 0.72) {
+      // Warm champagne gold
+      stardustBaseColor[i3] = 1.0;
+      stardustBaseColor[i3 + 1] = 0.86;
+      stardustBaseColor[i3 + 2] = 0.58;
+    } else {
+      // Luminous crimson-rose
+      stardustBaseColor[i3] = 1.0;
+      stardustBaseColor[i3 + 1] = 0.36;
+      stardustBaseColor[i3 + 2] = 0.45;
+    }
+  };
+
+  const updateStardust = (stepDt: number) => {
+    let anyAlive = false;
+    for (let i = 0; i < STARDUST_COUNT; i++) {
+      const life = stardustLife[i];
+      const i3 = i * 3;
+      if (life > 0) {
+        anyAlive = true;
+        const nextLife = Math.max(0, life - stepDt);
+        stardustLife[i] = nextLife;
+        stardustVel[i3 + 1] += 0.045 * stepDt;
+        stardustPositions[i3] += stardustVel[i3] * stepDt;
+        stardustPositions[i3 + 1] += stardustVel[i3 + 1] * stepDt;
+        stardustPositions[i3 + 2] += stardustVel[i3 + 2] * stepDt;
+        const u = 1 - nextLife / stardustMaxLife[i];
+        const fade = Math.sin(u * Math.PI) * (1 - u * 0.35);
+        stardustColors[i3] = stardustBaseColor[i3] * fade;
+        stardustColors[i3 + 1] = stardustBaseColor[i3 + 1] * fade;
+        stardustColors[i3 + 2] = stardustBaseColor[i3 + 2] * fade;
+      } else {
+        stardustColors[i3] = 0;
+        stardustColors[i3 + 1] = 0;
+        stardustColors[i3 + 2] = 0;
+      }
+    }
+    epilogueStardust.visible = anyAlive;
+    if (anyAlive) {
+      stardustGeo.attributes.position.needsUpdate = true;
+      stardustGeo.attributes.color.needsUpdate = true;
+    }
+  };
+
   // Reusable 10-station lasso corral sweeping wide around the hovering keepsake cloud back down to the box
   const gatherCtrlPts: THREE.Vector3[] = Array.from(
     { length: 10 },
@@ -844,8 +951,24 @@ export function createRibbonActor(
           (u) => 0.068 * (0.3 + 0.7 * Math.sin(u * Math.PI)),
           false
         );
+
+        // Emit stardust motes from the ribbon's leading tip, richest during the signature sweep
+        const moved =
+          prevEpilogueHeadU < 0 || Math.abs(headClamped - prevEpilogueHeadU) > 0.0004;
+        prevEpilogueHeadU = headClamped;
+        if (moved && epilogueP < 0.985) {
+          epilogueCurve.getPointAt(headClamped, _stardustTip);
+          const inSigSweep = epilogueP >= 0.72;
+          const burstCount = inSigSweep ? 2 : 1;
+          for (let m = 0; m < burstCount; m++) {
+            spawnStardustMote(_stardustTip, inSigSweep);
+          }
+        }
+        updateStardust(dt);
         return;
       }
+      prevEpilogueHeadU = -1;
+      updateStardust(dt);
 
       if (darshanTryActive && darshanTryTarget) {
         group.position.set(0, 0, 0);
@@ -1409,6 +1532,9 @@ export function createRibbonActor(
       bandGeo.dispose();
       satinMat.dispose();
       fabricTextures.dispose();
+      stardustGeo.dispose();
+      stardustMat.dispose();
+      stardustTex.dispose();
     },
   };
 }
