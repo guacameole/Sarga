@@ -8,14 +8,10 @@ import {
 import {
   computeScrollStage,
   OPENING_TRACK_END,
-  PROLOGUE_TRACK_END,
 } from '@/lib/scrollTimeline';
 
 function toTrackOpening(virtualP: number): number {
-  return (
-    PROLOGUE_TRACK_END +
-    (virtualP / 0.056) * (OPENING_TRACK_END - PROLOGUE_TRACK_END)
-  );
+  return (virtualP / 0.056) * OPENING_TRACK_END;
 }
 
 describe('openingBurst', () => {

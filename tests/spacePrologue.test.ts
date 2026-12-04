@@ -33,12 +33,20 @@ describe('spacePrologue', () => {
     expect(settled.z).toBeCloseTo(0, 6);
   });
 
-  it('assembles the box with swarming ASCII characters on the ground star before solidifying', () => {
-    const asciiPhase = computeSpacePrologueFrame(0.68, baseCam, baseLook);
-    expect(asciiPhase.groundPoolOpacity).toBeGreaterThan(0.5);
-    expect(asciiPhase.asciiOpacity).toBeGreaterThan(0.8);
-    expect(asciiPhase.asciiBuildProgress).toBeGreaterThan(0.35);
-    expect(asciiPhase.boxReveal).toBe(0);
+  it('orbits ASCII characters in 3D before converging and connecting each other into the box', () => {
+    const orbitPhase = computeSpacePrologueFrame(0.50, baseCam, baseLook);
+    expect(orbitPhase.groundPoolOpacity).toBeGreaterThan(0.5);
+    expect(orbitPhase.asciiOpacity).toBeGreaterThan(0.8);
+    expect(orbitPhase.asciiOrbitProgress).toBeGreaterThan(0.25);
+    expect(orbitPhase.asciiBuildProgress).toBe(0);
+    expect(orbitPhase.asciiConnectProgress).toBe(0);
+    expect(orbitPhase.boxReveal).toBe(0);
+
+    const connectPhase = computeSpacePrologueFrame(0.76, baseCam, baseLook);
+    expect(connectPhase.asciiOpacity).toBeGreaterThan(0.8);
+    expect(connectPhase.asciiBuildProgress).toBeGreaterThan(0.45);
+    expect(connectPhase.asciiConnectProgress).toBeGreaterThan(0.4);
+    expect(connectPhase.boxReveal).toBe(0);
 
     const beamSolidify = computeSpacePrologueFrame(0.88, baseCam, baseLook);
     expect(beamSolidify.beamIntensity).toBeGreaterThan(0.6);

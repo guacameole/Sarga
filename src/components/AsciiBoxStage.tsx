@@ -43,8 +43,6 @@ import type { ScrollStageState } from '@/lib/scrollTimeline';
 import styles from './AsciiBoxStage.module.css';
 
 type StageBeat =
-  | 'prologue'
-  | 'prologueBurst'
   | 'closed'
   | 'unwrapping'
   | 'openingGlow'
@@ -104,10 +102,6 @@ type ReadingFocus =
 
 function resolveHint(beat: StageBeat): string {
   switch (beat) {
-    case 'prologue':
-      return '[ scroll down ]';
-    case 'prologueBurst':
-      return '[ a light awakens... ]';
     case 'closed':
       return '[ scroll down to unwrap ]';
     case 'unwrapping':
@@ -174,18 +168,32 @@ export default function AsciiBoxStage() {
   const cosmosRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<BoxSceneController | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
-  const lastUiRef = useRef<{ beat: StageBeat; readingFocus: ReadingFocus }>({
-    beat: 'prologue',
+  const lastUiRef = useRef<{
+    beat: StageBeat;
+    readingFocus: ReadingFocus;
+    prologueDone: boolean;
+  }>({
+    beat: 'closed',
     readingFocus: 'none',
+    prologueDone: false,
   });
+  const prologueDoneRef = useRef(false);
 
-  const [beat, setBeat] = useState<StageBeat>('prologue');
+  const [beat, setBeat] = useState<StageBeat>('closed');
   const [readingFocus, setReadingFocus] = useState<ReadingFocus>('none');
+  const [isPrologueDone, setIsPrologueDone] = useState(false);
   const [webglError, setWebglError] = useState(false);
 
   const syncScrollToController = useCallback(() => {
     const controller = controllerRef.current;
     if (!controller) return;
+    if (!prologueDoneRef.current) {
+      if (window.scrollY !== 0) {
+        window.scrollTo(0, 0);
+      }
+      controller.setScrollProgress(0);
+      return;
+    }
     const maxScroll = Math.max(
       1,
       document.documentElement.scrollHeight - window.innerHeight
@@ -193,6 +201,47 @@ export default function AsciiBoxStage() {
     const progress = window.scrollY / maxScroll;
     controller.setScrollProgress(progress);
   }, []);
+
+  useEffect(() => {
+    if (isPrologueDone) return;
+
+    const prevHtmlOverflowY = document.documentElement.style.overflowY;
+    const prevBodyOverflowY = document.body.style.overflowY;
+    document.documentElement.style.overflowY = 'hidden';
+    document.body.style.overflowY = 'hidden';
+    if (window.scrollY !== 0) {
+      window.scrollTo(0, 0);
+    }
+
+    const blockWheelOrTouch = (event: Event) => {
+      event.preventDefault();
+    };
+    const blockScrollKeys = (event: KeyboardEvent) => {
+      if (
+        event.key === ' ' ||
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowUp' ||
+        event.key === 'PageDown' ||
+        event.key === 'PageUp' ||
+        event.key === 'Home' ||
+        event.key === 'End'
+      ) {
+        event.preventDefault();
+      }
+    };
+
+    window.addEventListener('wheel', blockWheelOrTouch, { passive: false });
+    window.addEventListener('touchmove', blockWheelOrTouch, { passive: false });
+    window.addEventListener('keydown', blockScrollKeys);
+
+    return () => {
+      document.documentElement.style.overflowY = prevHtmlOverflowY;
+      document.body.style.overflowY = prevBodyOverflowY;
+      window.removeEventListener('wheel', blockWheelOrTouch);
+      window.removeEventListener('touchmove', blockWheelOrTouch);
+      window.removeEventListener('keydown', blockScrollKeys);
+    };
+  }, [isPrologueDone]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -296,11 +345,10 @@ export default function AsciiBoxStage() {
         nextBeat = 'openingGlow';
       } else if (stage.ribbonUnwrapProgress > 0.04) {
         nextBeat = 'unwrapping';
-      } else if (stage.prologueProgress < 0.52) {
-        nextBeat = 'prologue';
-      } else if (stage.boxRevealProgress < 0.96) {
-        nextBeat = 'prologueBurst';
       }
+
+      const nextPrologueDone =
+        stage.prologueProgress >= 0.996 && stage.boxRevealProgress >= 0.995;
 
       const nextFocus: ReadingFocus = stage.isReadingSignature
         ? 'signature'
@@ -345,6 +393,11 @@ export default function AsciiBoxStage() {
                                         : 'none';
 
       const prev = lastUiRef.current;
+      if (prev.prologueDone !== nextPrologueDone) {
+        prev.prologueDone = nextPrologueDone;
+        prologueDoneRef.current = nextPrologueDone;
+        setIsPrologueDone(nextPrologueDone);
+      }
       if (prev.beat !== nextBeat) {
         prev.beat = nextBeat;
         setBeat(nextBeat);
@@ -378,12 +431,13 @@ export default function AsciiBoxStage() {
   }, [syncScrollToController]);
 
   const scrollToNextBeat = useCallback(() => {
+    if (!prologueDoneRef.current) return;
     const maxScroll = Math.max(
       1,
       document.documentElement.scrollHeight - window.innerHeight
     );
     const current = window.scrollY / maxScroll;
-    let targetRatio = 0.082;
+    let targetRatio = 0.095;
     if (current >= 0.992) {
       targetRatio = 0;
     } else if (current >= 0.974) {
@@ -430,10 +484,8 @@ export default function AsciiBoxStage() {
       targetRatio = 0.217;
     } else if (current >= 0.146) {
       targetRatio = 0.181;
-    } else if (current >= 0.1) {
+    } else if (current >= 0.095) {
       targetRatio = 0.151;
-    } else if (current >= 0.082) {
-      targetRatio = 0.167;
     }
     window.scrollTo({
       top: Math.round(targetRatio * maxScroll),
@@ -477,7 +529,9 @@ export default function AsciiBoxStage() {
   }
 
   return (
-    <div className={styles.scrollTrack}>
+    <div
+      className={`${styles.scrollTrack} ${!isPrologueDone ? styles.scrollTrackLocked : ''}`}
+    >
       <main
         className={styles.stickyStage}
         role="region"
@@ -533,10 +587,16 @@ export default function AsciiBoxStage() {
                                             : TRIKALA_ACCESSIBLE_TEXT}
           </p>
         )}
-        <p className={styles.hint} aria-hidden="true">
+        <p
+          className={`${styles.hint} ${!isPrologueDone ? styles.hintHidden : ''}`}
+          aria-hidden="true"
+        >
           {resolveHint(beat)}
         </p>
-        <div className={styles.progressTrack} aria-hidden="true">
+        <div
+          className={`${styles.progressTrack} ${!isPrologueDone ? styles.progressHidden : ''}`}
+          aria-hidden="true"
+        >
           <div ref={progressBarRef} className={styles.progressFill} />
         </div>
       </main>

@@ -1,8 +1,13 @@
 .scrollTrack {
   position: relative;
   width: 100%;
-  height: 5050dvh;
+  height: 4550dvh;
   background-color: #000000;
+}
+
+.scrollTrackLocked {
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .stickyStage {
@@ -59,7 +64,11 @@
   white-space: nowrap;
   pointer-events: none;
   z-index: 4;
-  transition: color 240ms ease, opacity 240ms ease;
+  transition: color 240ms ease, opacity 420ms ease;
+}
+
+.hintHidden {
+  opacity: 0;
 }
 
 .stickyStage:hover .hint {
@@ -75,6 +84,11 @@
   background-color: rgba(214, 168, 90, 0.14);
   pointer-events: none;
   z-index: 4;
+  transition: opacity 420ms ease;
+}
+
+.progressHidden {
+  opacity: 0;
 }
 
 .progressFill {

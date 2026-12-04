@@ -9,15 +9,11 @@ import {
   DARSHAN_TRACK_END,
   DARSHAN_TRACK_START,
   OPENING_TRACK_END,
-  PROLOGUE_TRACK_END,
 } from '@/lib/scrollTimeline';
 
 function toTrack(virtualP: number): number {
   if (virtualP <= 0.056) {
-    return (
-      PROLOGUE_TRACK_END +
-      (virtualP / 0.056) * (OPENING_TRACK_END - PROLOGUE_TRACK_END)
-    );
+    return (virtualP / 0.056) * OPENING_TRACK_END;
   }
   if (virtualP <= 0.68) {
     return (

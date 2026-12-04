@@ -385,10 +385,18 @@ export function mountAsciiBoxScene(
     });
   }
 
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const PROLOGUE_DURATION_SEC = 13.5;
+
   let targetScrollProgress = 0;
   let smoothScrollProgress = 0;
   let wasOpening = false;
-  let currentStage: ScrollStageState = computeScrollStage(0);
+  let currentStage: ScrollStageState = computeScrollStage(
+    0,
+    prefersReducedMotion ? 1 : 0
+  );
 
   let pointerTargetX = 0;
   let pointerTargetY = 0;
@@ -448,10 +456,6 @@ export function mountAsciiBoxScene(
   );
   const finalLookTarget = new THREE.Vector3();
 
-  const prefersReducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-
   const resize = () => {
     if (disposed) return;
     const widthCss = Math.max(1, canvas.clientWidth || window.innerWidth);
@@ -479,8 +483,16 @@ export function mountAsciiBoxScene(
     lastTime = now;
     elapsed += dt;
 
-    smoothScrollProgress = damp(smoothScrollProgress, targetScrollProgress, 7.2, dt);
-    const stage = computeScrollStage(smoothScrollProgress);
+    const autoPrologueProgress = prefersReducedMotion
+      ? 1
+      : clamp(elapsed / PROLOGUE_DURATION_SEC, 0, 1);
+    const effectiveScrollTarget =
+      autoPrologueProgress < 0.996 ? 0 : targetScrollProgress;
+    smoothScrollProgress =
+      autoPrologueProgress < 0.996
+        ? 0
+        : damp(smoothScrollProgress, effectiveScrollTarget, 7.2, dt);
+    const stage = computeScrollStage(smoothScrollProgress, autoPrologueProgress);
     currentStage = stage;
 
     const k = computeTuckTopKinematics(stage.boxOpenProgress);
@@ -500,10 +512,15 @@ export function mountAsciiBoxScene(
     }
     wasOpening = isOpeningOrOpen;
 
+    const spinT = clamp((stage.boxRevealProgress - 0.72) / 0.28, 0, 1);
+    const rotSpinGate = spinT * spinT * (3 - 2 * spinT);
+
     if (!isOpeningOrOpen) {
-      rotY += dt * 0.34 * motionScale;
-      const targetRotX = 0.24 + Math.sin(elapsed * 0.72) * 0.045 * motionScale;
-      const targetRotZ = Math.sin(elapsed * 0.54) * 0.028 * motionScale;
+      rotY += dt * 0.34 * rotSpinGate * motionScale;
+      const targetRotX =
+        0.24 + Math.sin(elapsed * 0.72) * 0.045 * rotSpinGate * motionScale;
+      const targetRotZ =
+        Math.sin(elapsed * 0.54) * 0.028 * rotSpinGate * motionScale;
       rotX = damp(rotX, targetRotX, 4.5, dt);
       rotZ = damp(rotZ, targetRotZ, 4.5, dt);
     } else {
@@ -512,7 +529,7 @@ export function mountAsciiBoxScene(
       rotZ = damp(rotZ, 0, 4.5, dt);
     }
 
-    const floatY = Math.sin(elapsed * 1.15) * 0.05 * motionScale;
+    const floatY = Math.sin(elapsed * 1.15) * 0.05 * rotSpinGate * motionScale;
     const shakeAmp = stage.boxShakeProgress * motionScale;
     const shakeX =
       shakeAmp > 0.002 ? Math.sin(elapsed * 46) * 0.048 * shakeAmp : 0;
