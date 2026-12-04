@@ -140,8 +140,8 @@ function mapTrackToTimeline(s: number): number {
 export function computeScrollStage(rawProgress: number): ScrollStageState {
   const s = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
   const prologueProgress = clamp(s / PROLOGUE_TRACK_END, 0, 1);
-  const spaceRevealProgress = smoothstep((prologueProgress - 0.8) / 0.17);
-  const boxRevealProgress = smoothstep((prologueProgress - 0.83) / 0.15);
+  const spaceRevealProgress = smoothstep((prologueProgress - 0.78) / 0.19);
+  const boxRevealProgress = smoothstep((prologueProgress - 0.76) / 0.22);
   const p = mapTrackToTimeline(s);
 
   const ribbonUnwrapProgress = smoothstep((p - 0.0008) / 0.0102);

@@ -119,23 +119,23 @@ export function computeSpacePrologueFrame(
   const groundPoolOpacity = clamp(groundPoolIn * groundPoolOut, 0, 1);
 
   // Beat 3: ASCII characters rush in from every direction to assemble the 3D box
-  const asciiBuildProgress = smoothstep((p - 0.52) / 0.32);
+  const asciiBuildProgress = smoothstep((p - 0.52) / 0.30);
   const asciiEnter = smoothstep((p - 0.51) / 0.05);
-  const asciiCrossfadeOut = 1 - smoothstep((p - 0.85) / 0.12);
+  const asciiCrossfadeOut = 1 - smoothstep((p - 0.80) / 0.17);
   const asciiOpacity = clamp(asciiEnter * asciiCrossfadeOut, 0, 1);
 
-  // Beat 4: Vertical light beam + flash solidifies the assembled ASCII box cleanly into solid kraft box
-  const beamUp = smoothstep((p - 0.76) / 0.09);
-  const beamDown = 1 - smoothstep((p - 0.9) / 0.1);
+  // Beat 4: Vertical light beam + warm fade-glow crystallizes ASCII smoothly into the solid kraft box
+  const beamUp = smoothstep((p - 0.74) / 0.11);
+  const beamDown = 1 - smoothstep((p - 0.89) / 0.11);
   const beamIntensity = clamp(beamUp * beamDown, 0, 1);
 
-  const flashUp = smoothstep((p - 0.8) / 0.06);
-  const flashDown = 1 - smoothstep((p - 0.87) / 0.12);
-  const flashIntensity = clamp(flashUp * flashDown, 0, 1);
+  const flashUp = smoothstep((p - 0.77) / 0.08);
+  const flashDown = 1 - smoothstep((p - 0.86) / 0.13);
+  const flashIntensity = clamp(flashUp * flashDown * 0.65, 0, 1);
   const ringProgress = clamp((p - 0.44) / 0.42, 0, 1);
 
-  const spaceReveal = smoothstep((p - 0.8) / 0.17);
-  const boxReveal = smoothstep((p - 0.83) / 0.15);
+  const spaceReveal = smoothstep((p - 0.78) / 0.19);
+  const boxReveal = smoothstep((p - 0.76) / 0.22);
 
   // Camera chases the glowing star through space, lands looking over ground & assembled ASCII box cleanly into baseCam
   const camPtsX = [-1.95, 3.75, -0.45, 1.15, baseCam.x] as const;

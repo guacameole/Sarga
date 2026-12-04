@@ -776,9 +776,17 @@ export function createRibbonActor(
         return;
       }
 
-      satinMat.opacity = 1;
-      satinMat.emissiveIntensity = 0;
-      satinMat.depthWrite = true;
+      const boxFade = clamp(stage.boxRevealProgress, 0, 1);
+      const boxGlow =
+        boxFade < 0.995 ? Math.sin(boxFade * Math.PI) * 0.95 : 0;
+      satinMat.opacity = boxFade;
+      satinMat.depthWrite = boxFade > 0.72;
+      if (boxGlow > 0.002) {
+        satinMat.emissive.copy(epBirthGlowColor);
+        satinMat.emissiveIntensity = boxGlow;
+      } else {
+        satinMat.emissiveIntensity = 0;
+      }
       const inBoxRegion = stage.tenthCardJourneyProgress < 0.05;
       bandMesh.receiveShadow = inBoxRegion;
       bandMesh.castShadow = inBoxRegion;

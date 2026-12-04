@@ -560,12 +560,14 @@ export function mountAsciiBoxScene(
 
     const inPrologue = stage.prologueProgress < 0.996;
     const boxReveal = stage.boxRevealProgress;
+    const boxGlowBloom = boxReveal < 0.995 ? Math.sin(boxReveal * Math.PI) * 0.95 : 0;
     boxParts.root.visible = boxReveal > 0.005;
-    boxParts.root.scale.setScalar(0.9 + 0.1 * boxReveal);
-    hemiLight.intensity = 0.72 * boxReveal;
-    keyLight.intensity = 2.4 * boxReveal;
-    fillLight.intensity = 0.78 * boxReveal;
-    rimLight.intensity = 1.45 * boxReveal;
+    boxParts.root.scale.setScalar(1);
+    boxParts.setPrologueGlowReveal(boxReveal, boxGlowBloom);
+    hemiLight.intensity = 0.72 * (0.2 + 0.8 * boxReveal);
+    keyLight.intensity = 2.4 * (0.2 + 0.8 * boxReveal);
+    fillLight.intensity = 0.78 * (0.2 + 0.8 * boxReveal);
+    rimLight.intensity = 1.45 * (0.2 + 0.8 * boxReveal);
 
     boxParts.interiorLight.intensity = k.interiorLightIntensity * 0.55 * boxReveal;
     boxParts.root.updateMatrixWorld(true);
@@ -582,7 +584,7 @@ export function mountAsciiBoxScene(
     const targetFov =
       35 +
       (camOffset.fovDelta * motionScale + openCam.fovDelta) *
-        (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1) +
+      (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1) +
       (inPrologue ? prologueFrame.fovDelta * motionScale : 0) +
       epFovBoost;
     if (Math.abs(camera.fov - targetFov) > 0.005) {

@@ -15,6 +15,7 @@ export interface MailerBoxParts {
   interiorLight: THREE.PointLight;
   materials: THREE.Material[];
   setBackdropDim: (dim: number) => void;
+  setPrologueGlowReveal: (alpha: number, glowIntensity: number) => void;
   dispose: () => void;
 }
 
@@ -600,6 +601,25 @@ export function createMailerBoxModel(textures: KraftTextureSet): MailerBoxParts 
       const factor = 1 - clamp(dim, 0, 1) * 0.58;
       for (const entry of dimTargets) {
         entry.mat.color.copy(entry.baseColor).multiplyScalar(factor);
+      }
+    },
+    setPrologueGlowReveal: (alpha: number, glowIntensity: number) => {
+      const a = clamp(alpha, 0, 1);
+      const isRevealing = a < 0.995;
+      for (const entry of dimTargets) {
+        const nextTransparent = isRevealing;
+        if (entry.mat.transparent !== nextTransparent) {
+          entry.mat.transparent = nextTransparent;
+          entry.mat.needsUpdate = true;
+        }
+        entry.mat.opacity = a;
+        entry.mat.depthWrite = a > 0.72;
+        if (glowIntensity > 0.002) {
+          entry.mat.emissive.set('#ffd98c');
+          entry.mat.emissiveIntensity = glowIntensity;
+        } else {
+          entry.mat.emissiveIntensity = 0;
+        }
       }
     },
     dispose: () => {
