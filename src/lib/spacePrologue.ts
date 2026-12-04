@@ -164,7 +164,7 @@ export function computeSpacePrologueFrame(
   const flightFov =
     4.2 * smoothstep(p / 0.12) * (1 - smoothstep((p - 0.30) / 0.16));
   const orbitFov =
-    3.4 * smoothstep((p - 0.37) / 0.08) * (1 - smoothstep((p - 0.68) / 0.16));
+    7.5 * smoothstep((p - 0.37) / 0.08) * (1 - smoothstep((p - 0.68) / 0.16));
   const fovDelta = flightFov + orbitFov;
 
   return {
