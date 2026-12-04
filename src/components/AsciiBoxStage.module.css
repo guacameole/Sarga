@@ -66,6 +66,35 @@
   color: rgba(242, 206, 144, 0.9);
 }
 
+.soundToggle {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top, 16px));
+  right: max(16px, env(safe-area-inset-right, 16px));
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(226, 184, 114, 0.42);
+  cursor: pointer;
+  z-index: 5;
+  transition: color 220ms ease, opacity 220ms ease, transform 220ms ease;
+}
+
+.soundTogglePlaying {
+  color: rgba(242, 206, 144, 0.78);
+}
+
+.soundToggle:hover,
+.soundToggle:focus-visible {
+  color: rgba(242, 206, 144, 0.96);
+  transform: scale(1.06);
+  outline: none;
+}
+
 .progressTrack {
   position: absolute;
   left: 0;

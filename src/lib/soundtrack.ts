@@ -5,10 +5,11 @@ export const SOUNDTRACK_TARGET_VOLUME = 0.55;
 export const SOUNDTRACK_FADE_IN_MS = 1800;
 export const SOUNDTRACK_START_SCROLL_THRESHOLD = 0.0002;
 
-export type SoundtrackStatus = 'idle' | 'playing' | 'blocked';
+export type SoundtrackStatus = 'paused' | 'playing';
 
 export interface SoundtrackController {
   notifyScroll: (scrollY: number, progress: number) => void;
+  togglePlay: () => void;
   getStatus: () => SoundtrackStatus;
   dispose: () => void;
 }
@@ -21,7 +22,7 @@ export function shouldStartSoundtrack(scrollY: number, progress: number): boolea
 }
 
 /**
- * Computes eased fade-in volume so the soundtrack swells gently on first scroll.
+ * Computes eased fade-in volume so the soundtrack swells gently on play.
  */
 export function computeSoundtrackFadeVolume(
   elapsedMs: number,
@@ -35,8 +36,8 @@ export function computeSoundtrackFadeVolume(
 }
 
 /**
- * Manages a single looping soundtrack instance that restarts cleanly on every page load/refresh,
- * starts playing on the first scroll, handles browser autoplay restrictions silently, and cleans up on dispose.
+ * Manages a single looping soundtrack instance that starts cleanly on first scroll,
+ * toggles cleanly between play and pause, pauses when tab is hidden, and cleans up on dispose.
  */
 export function createSoundtrackController(
   onStatusChange?: (status: SoundtrackStatus) => void
@@ -44,9 +45,9 @@ export function createSoundtrackController(
   let audio: HTMLAudioElement | null =
     typeof Audio !== 'undefined' ? new Audio(SOUNDTRACK_PATH) : null;
 
-  let status: SoundtrackStatus = 'idle';
+  let status: SoundtrackStatus = 'paused';
   let hasScrollStarted = false;
-  let isPlayInFlight = false;
+  let isUserPaused = false;
   let isDisposed = false;
   let fadeRaf = 0;
   let fadeStartTime = 0;
@@ -72,16 +73,17 @@ export function createSoundtrackController(
   };
 
   const runFadeIn = () => {
-    if (!audio || isDisposed || fadeRaf) return;
+    if (!audio || isDisposed || isUserPaused) return;
+    stopFade();
     const startVolume = audio.volume;
     fadeStartTime = performance.now();
 
-    const step = () => {
-      if (!audio || isDisposed) {
+    const step = (now: number) => {
+      if (!audio || isDisposed || isUserPaused) {
         fadeRaf = 0;
         return;
       }
-      const elapsed = Math.max(0, performance.now() - fadeStartTime);
+      const elapsed = now - fadeStartTime;
       const targetAtElapsed = computeSoundtrackFadeVolume(elapsed);
       audio.volume = Math.max(startVolume, targetAtElapsed);
       if (elapsed < SOUNDTRACK_FADE_IN_MS) {
@@ -95,7 +97,7 @@ export function createSoundtrackController(
   };
 
   const handleGestureUnlock = () => {
-    if (!hasScrollStarted || isDisposed) return;
+    if (!hasScrollStarted || isUserPaused || isDisposed) return;
     attemptPlay();
   };
 
@@ -104,9 +106,7 @@ export function createSoundtrackController(
     unlockListenersAttached = true;
     window.addEventListener('pointerdown', handleGestureUnlock, { passive: true });
     window.addEventListener('touchstart', handleGestureUnlock, { passive: true });
-    window.addEventListener('touchend', handleGestureUnlock, { passive: true });
     window.addEventListener('keydown', handleGestureUnlock, { passive: true });
-    window.addEventListener('wheel', handleGestureUnlock, { passive: true });
   };
 
   const detachUnlockListeners = () => {
@@ -114,13 +114,11 @@ export function createSoundtrackController(
     unlockListenersAttached = false;
     window.removeEventListener('pointerdown', handleGestureUnlock);
     window.removeEventListener('touchstart', handleGestureUnlock);
-    window.removeEventListener('touchend', handleGestureUnlock);
     window.removeEventListener('keydown', handleGestureUnlock);
-    window.removeEventListener('wheel', handleGestureUnlock);
   };
 
   const attemptPlay = () => {
-    if (!audio || isDisposed || isPlayInFlight) return;
+    if (!audio || isDisposed || isUserPaused) return;
     if (!audio.paused) {
       detachUnlockListeners();
       setStatus('playing');
@@ -128,13 +126,11 @@ export function createSoundtrackController(
     }
 
     try {
-      isPlayInFlight = true;
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.then === 'function') {
         playPromise
           .then(() => {
-            isPlayInFlight = false;
-            if (isDisposed || !audio) return;
+            if (isDisposed || !audio || isUserPaused) return;
             detachUnlockListeners();
             if (audio.volume < SOUNDTRACK_TARGET_VOLUME) {
               runFadeIn();
@@ -142,21 +138,18 @@ export function createSoundtrackController(
             setStatus('playing');
           })
           .catch(() => {
-            isPlayInFlight = false;
             if (isDisposed) return;
             attachUnlockListeners();
-            setStatus('blocked');
+            setStatus('paused');
           });
       } else {
-        isPlayInFlight = false;
         detachUnlockListeners();
         runFadeIn();
         setStatus('playing');
       }
     } catch {
-      isPlayInFlight = false;
       attachUnlockListeners();
-      setStatus('blocked');
+      setStatus('paused');
     }
   };
 
@@ -167,7 +160,7 @@ export function createSoundtrackController(
       if (!audio.paused) {
         audio.pause();
       }
-    } else if (document.visibilityState === 'visible') {
+    } else if (document.visibilityState === 'visible' && !isUserPaused) {
       attemptPlay();
     }
   };
@@ -181,13 +174,25 @@ export function createSoundtrackController(
       if (isDisposed || !shouldStartSoundtrack(scrollY, progress)) return;
       if (!hasScrollStarted) {
         hasScrollStarted = true;
-        if (audio) {
-          audio.currentTime = 0;
-        }
       }
-      if (audio && audio.paused) {
+      if (!isUserPaused && audio && audio.paused) {
         attemptPlay();
       }
+    },
+    togglePlay() {
+      if (isDisposed || !audio) return;
+      if (status === 'playing' || !audio.paused) {
+        isUserPaused = true;
+        stopFade();
+        audio.pause();
+        detachUnlockListeners();
+        setStatus('paused');
+        return;
+      }
+
+      isUserPaused = false;
+      hasScrollStarted = true;
+      attemptPlay();
     },
     getStatus() {
       return status;

@@ -44,35 +44,37 @@ describe('soundtrack', () => {
     );
   });
 
-  it('starts from 0 on first scroll, loops continuously, and restarts cleanly on fresh mount', async () => {
+  it('starts on first scroll, loops continuously, respects manual pause on further scrolls, and cleans up', async () => {
     const playSpy = vi.fn().mockResolvedValue(undefined);
     const pauseSpy = vi.fn();
     const loadSpy = vi.fn();
     const removeAttributeSpy = vi.fn();
-    const audioInstances: Array<{
-      paused: boolean;
-      loop: boolean;
-      preload: string;
-      currentTime: number;
-    }> = [];
+    const audioState = {
+      paused: true,
+      loop: false,
+      preload: '',
+      volume: 0,
+    };
 
     class MockAudio {
       src: string;
       loop = false;
       preload = '';
       volume = 0;
-      currentTime = 42;
-      paused = true;
+      get paused() {
+        return audioState.paused;
+      }
       constructor(src: string) {
         this.src = src;
-        audioInstances.push(this);
       }
       play() {
-        this.paused = false;
+        audioState.paused = false;
+        audioState.loop = this.loop;
+        audioState.preload = this.preload;
         return playSpy();
       }
       pause() {
-        this.paused = true;
+        audioState.paused = true;
         pauseSpy();
       }
       removeAttribute(attr: string) {
@@ -85,54 +87,56 @@ describe('soundtrack', () => {
 
     vi.stubGlobal('Audio', MockAudio);
     vi.stubGlobal('requestAnimationFrame', () => 1);
-    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('cancelAnimationFrame', () => { });
 
     const controller = createSoundtrackController();
 
-    // Does not play before scrolling
+    // Paused before scrolling
     controller.notifyScroll(0, 0);
     expect(playSpy).not.toHaveBeenCalled();
-    expect(controller.getStatus()).toBe('idle');
+    expect(controller.getStatus()).toBe('paused');
 
-    // Starts from time 0 on first scroll and loops till the end
+    // Starts on first scroll and configures looping
     controller.notifyScroll(18, 0.002);
     await Promise.resolve();
     expect(playSpy).toHaveBeenCalledTimes(1);
-    expect(audioInstances[0].currentTime).toBe(0);
-    expect(audioInstances[0].loop).toBe(true);
-    expect(audioInstances[0].preload).toBe('auto');
+    expect(audioState.loop).toBe(true);
+    expect(audioState.preload).toBe('auto');
     expect(controller.getStatus()).toBe('playing');
 
-    // Simulate page refresh (dispose old instance, mount new controller)
-    controller.dispose();
+    // Pause and verify subsequent scroll does not override manual pause
+    controller.togglePlay();
     expect(pauseSpy).toHaveBeenCalledTimes(1);
-    expect(removeAttributeSpy).toHaveBeenCalledWith('src');
-    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(controller.getStatus()).toBe('paused');
 
-    const refreshed = createSoundtrackController();
-    expect(refreshed.getStatus()).toBe('idle');
-    refreshed.notifyScroll(20, 0.002);
+    controller.notifyScroll(140, 0.04);
+    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(controller.getStatus()).toBe('paused');
+
+    // Manual resume via logo
+    controller.togglePlay();
     await Promise.resolve();
     expect(playSpy).toHaveBeenCalledTimes(2);
-    expect(audioInstances[1].currentTime).toBe(0);
-    expect(refreshed.getStatus()).toBe('playing');
-    refreshed.dispose();
+    expect(controller.getStatus()).toBe('playing');
+
+    controller.dispose();
+    expect(removeAttributeSpy).toHaveBeenCalledWith('src');
+    expect(loadSpy).toHaveBeenCalledTimes(1);
   });
 
-  it('reports blocked status gracefully when browser autoplay denies initial scroll play', async () => {
+  it('stays paused cleanly when browser autoplay denies initial scroll play', async () => {
     const playSpy = vi.fn().mockRejectedValue(new Error('NotAllowedError'));
     class BlockedAudio {
       loop = false;
       preload = '';
       volume = 0;
-      currentTime = 0;
       paused = true;
       play() {
         return playSpy();
       }
-      pause() {}
-      removeAttribute() {}
-      load() {}
+      pause() { }
+      removeAttribute() { }
+      load() { }
     }
 
     vi.stubGlobal('Audio', BlockedAudio);
@@ -140,7 +144,7 @@ describe('soundtrack', () => {
     controller.notifyScroll(25, 0.003);
     await Promise.resolve();
     await Promise.resolve();
-    expect(controller.getStatus()).toBe('blocked');
+    expect(controller.getStatus()).toBe('paused');
     controller.dispose();
   });
 });

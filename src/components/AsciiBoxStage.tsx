@@ -5,6 +5,7 @@ import { mountAsciiBoxScene, type BoxSceneController } from '@/engine/boxScene';
 import {
   createSoundtrackController,
   type SoundtrackController,
+  type SoundtrackStatus,
 } from '@/lib/soundtrack';
 import {
   DARSHAN_COVER_DESCRIPTION,
@@ -186,9 +187,10 @@ export default function AsciiBoxStage() {
 
   const [beat, setBeat] = useState<StageBeat>('prologue');
   const [readingFocus, setReadingFocus] = useState<ReadingFocus>('none');
+  const [soundStatus, setSoundStatus] = useState<SoundtrackStatus>('paused');
   const [webglError, setWebglError] = useState(false);
 
-  const syncScrollToController = useCallback((notifyAudio = false) => {
+  const syncScrollToController = useCallback(() => {
     const controller = controllerRef.current;
     if (!controller) return;
     const maxScroll = Math.max(
@@ -198,9 +200,7 @@ export default function AsciiBoxStage() {
     const scrollY = window.scrollY;
     const progress = scrollY / maxScroll;
     controller.setScrollProgress(progress);
-    if (notifyAudio) {
-      soundtrackRef.current?.notifyScroll(scrollY, progress);
-    }
+    soundtrackRef.current?.notifyScroll(scrollY, progress);
   }, []);
 
   useEffect(() => {
@@ -364,26 +364,27 @@ export default function AsciiBoxStage() {
       }
     };
 
-    const soundtrack = createSoundtrackController();
+    const soundtrack = createSoundtrackController((nextStatus) => {
+      setSoundStatus(nextStatus);
+    });
     soundtrackRef.current = soundtrack;
 
     try {
       controller = mountAsciiBoxScene(canvas, handleStageChange);
       controllerRef.current = controller;
-      syncScrollToController(false);
+      syncScrollToController();
     } catch {
       errorRaf = requestAnimationFrame(() => setWebglError(true));
     }
 
-    const handleScroll = () => syncScrollToController(true);
-    const handleResize = () => syncScrollToController(false);
+    const handleScroll = () => syncScrollToController();
     window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleResize, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
 
     return () => {
       cancelAnimationFrame(errorRaf);
       window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('resize', handleScroll);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       controllerRef.current = null;
       controller?.dispose();
@@ -455,6 +456,11 @@ export default function AsciiBoxStage() {
       behavior: 'smooth',
     });
     soundtrackRef.current?.notifyScroll(Math.max(2, window.scrollY), Math.max(targetRatio, current));
+  }, []);
+
+  const handleSoundToggle = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    soundtrackRef.current?.togglePlay();
   }, []);
 
   const handlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -553,6 +559,33 @@ export default function AsciiBoxStage() {
         <p className={styles.hint} aria-hidden="true">
           {resolveHint(beat)}
         </p>
+        <button
+          type="button"
+          className={`${styles.soundToggle} ${
+            soundStatus === 'playing' ? styles.soundTogglePlaying : ''
+          }`}
+          onClick={handleSoundToggle}
+          aria-label={soundStatus === 'playing' ? 'Pause music' : 'Play music'}
+          aria-pressed={soundStatus === 'playing'}
+          title={soundStatus === 'playing' ? 'Pause music' : 'Play music'}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 18V5l12-2v13" />
+            <circle cx="6" cy="18" r="3" />
+            <circle cx="18" cy="16" r="3" />
+            {soundStatus === 'paused' && <line x1="3" y1="3" x2="21" y2="21" />}
+          </svg>
+        </button>
         <div className={styles.progressTrack} aria-hidden="true">
           <div ref={progressBarRef} className={styles.progressFill} />
         </div>
