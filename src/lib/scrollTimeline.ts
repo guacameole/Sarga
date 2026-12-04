@@ -187,11 +187,13 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const tenthReadPanProgress = smoothstep((p - 0.841) / 0.036);
   const tenthFinaleSettleProgress = smoothstep((p - 0.878) / 0.016);
 
-  // 11th Signature Epilogue: ribbon emerges from below, orbits Darshan ~5 full 360° rotations (p 0.895..0.942),
-  // THEN camera starts following the ribbon straight UP (p 0.942..0.970) to reveal "Ahammed Yusuf B" (p 0.968..0.988)
-  const epilogueRibbonProgress = clamp((p - 0.895) / 0.093, 0, 1);
-  const epilogueCameraProgress = smoothstep((p - 0.942) / 0.028);
-  const signatureRevealProgress = smoothstep((p - 0.968) / 0.02);
+  // 11th Signature Epilogue ("The Altar Tilt-Up" / Chakra Eclipse):
+  // - p 0.895..0.963: Camera orbits obliquely around bowing Darshan -> cranes up over Chakra horizon into zenith
+  // - p 0.916..0.984: Single crimson-gold comet streak arcs off the glowing Chakra & etches "Ahammed Yusuf B" with stardust
+  // - p 0.958..0.982: Signature sweeps open + slow title-card push-in settles
+  const epilogueCameraProgress = smoothstep((p - 0.895) / 0.068);
+  const epilogueRibbonProgress = clamp((p - 0.916) / 0.068, 0, 1);
+  const signatureRevealProgress = smoothstep((p - 0.958) / 0.024);
 
   const dim0 =
     smoothstep((p - 0.018) / 0.01) * (1 - smoothstep((p - 0.05) / 0.0055));
@@ -246,8 +248,8 @@ export function computeScrollStage(rawProgress: number): ScrollStageState {
   const isTenthRibbonTrying = p >= 0.755 && p < 0.797;
   const isTenthChakraOpening = p >= 0.797 && p < 0.839;
   const isReadingTenthLetter = p >= 0.839 && p < 0.895;
-  const isEpilogueFlying = p >= 0.895 && p < 0.988;
-  const isReadingSignature = p >= 0.988 && p < 0.994;
+  const isEpilogueFlying = p >= 0.895 && p < 0.984;
+  const isReadingSignature = p >= 0.984 && p < 0.994;
 
   return {
     scrollProgress: s,

@@ -418,6 +418,32 @@ export function mountAsciiBoxScene(
     'centripetal',
     0.5
   );
+  const epCamCtrlPts = [
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+  ];
+  const epLookCtrlPts = [
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+    new THREE.Vector3(),
+  ];
+  const epilogueCamCurve = new THREE.CatmullRomCurve3(
+    epCamCtrlPts,
+    false,
+    'centripetal',
+    0.5
+  );
+  const epilogueLookCurve = new THREE.CatmullRomCurve3(
+    epLookCtrlPts,
+    false,
+    'centripetal',
+    0.5
+  );
   const finalLookTarget = new THREE.Vector3();
 
   const prefersReducedMotion =
@@ -534,10 +560,13 @@ export function mountAsciiBoxScene(
     boxParts.root.updateMatrixWorld(true);
 
     const journeyU = stage.tenthCardJourneyProgress;
+    const epFovBoost =
+      Math.sin(stage.epilogueCameraProgress * Math.PI) * 5.2 * motionScale;
     const targetFov =
       35 +
       (camOffset.fovDelta * motionScale + openCam.fovDelta) *
-      (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1);
+        (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1) +
+      epFovBoost;
     if (Math.abs(camera.fov - targetFov) > 0.005) {
       camera.fov = targetFov;
       camera.updateProjectionMatrix();
@@ -576,33 +605,61 @@ export function mountAsciiBoxScene(
       finalLookTarget.lerpVectors(boxLookTarget, darshanPoint, lookBlend);
 
       const epCamU = stage.epilogueCameraProgress;
+      let epBankRoll = 0;
       if (epCamU > 0.001) {
         const epDist =
           camera.aspect < 0.85 ? clamp(3.3 / camera.aspect, 3.8, 6.2) : 4.2;
-        const targetCamY = THREE.MathUtils.lerp(
-          DARSHAN_SANCTUARY_CENTER.y,
-          EPILOGUE_CENTER.y,
-          epCamU
+        const pushInU = stage.signatureRevealProgress;
+        const sigPushDist =
+          pushInU * pushInU * (3 - 2 * pushInU) * (camera.aspect < 0.85 ? 0.36 : 0.48);
+        const orbitSide = camera.aspect < 0.85 ? 2.55 : 3.65;
+        const cx = EPILOGUE_CENTER.x;
+        const cz = EPILOGUE_CENTER.z;
+        const dy = DARSHAN_SANCTUARY_CENTER.y;
+        const ey = EPILOGUE_CENTER.y;
+
+        // Beat 1 -> Beat 2 -> Beat 3 ("The Altar Tilt-Up"):
+        // E0 (Darshan settle) -> E1 (Oblique low eclipse orbit) -> E2 (Mandala horizon crane) -> E3 (Zenith sweep) -> E4 (Title-card push-in)
+        epCamCtrlPts[0].set(
+          DARSHAN_SANCTUARY_CENTER.x + pointerX * 0.14 * motionScale,
+          dy + pointerY * 0.09 * motionScale,
+          DARSHAN_SANCTUARY_CENTER.z + sanctuaryDist
         );
-        const targetCamZ = THREE.MathUtils.lerp(
-          camera.position.z,
-          EPILOGUE_CENTER.z + epDist,
-          epCamU
+        epCamCtrlPts[1].set(
+          cx + orbitSide,
+          dy - 0.85,
+          cz + sanctuaryDist * 0.82
+        );
+        epCamCtrlPts[2].set(
+          cx + orbitSide * 0.48,
+          THREE.MathUtils.lerp(dy, ey, 0.44),
+          cz + THREE.MathUtils.lerp(sanctuaryDist, epDist, 0.52) + 0.85
+        );
+        epCamCtrlPts[3].set(
+          cx - orbitSide * 0.16,
+          THREE.MathUtils.lerp(dy, ey, 0.88),
+          cz + epDist + 0.5
+        );
+        epCamCtrlPts[4].set(
+          cx + pointerX * 0.14 * motionScale,
+          ey + pointerY * 0.09 * motionScale,
+          cz + epDist - sigPushDist
         );
 
-        // Wait on Darshan during its 5 full rotations, then follow the rising ribbon straight UP to the signature
-        camera.position.set(
-          EPILOGUE_CENTER.x + pointerX * 0.14 * motionScale,
-          targetCamY + pointerY * 0.09 * motionScale,
-          targetCamZ
-        );
-        finalLookTarget.set(
-          EPILOGUE_CENTER.x,
-          targetCamY,
-          EPILOGUE_CENTER.z
-        );
+        epLookCtrlPts[0].copy(DARSHAN_SANCTUARY_CENTER);
+        epLookCtrlPts[1].set(cx, dy + 0.25, cz - 0.2);
+        epLookCtrlPts[2].set(cx + orbitSide * 0.12, THREE.MathUtils.lerp(dy, ey, 0.6), cz);
+        epLookCtrlPts[3].set(cx, THREE.MathUtils.lerp(dy, ey, 0.96), cz);
+        epLookCtrlPts[4].copy(EPILOGUE_CENTER);
+
+        epilogueCamCurve.getPoint(epCamU, camera.position);
+        epilogueLookCurve.getPoint(epCamU, finalLookTarget);
+        epBankRoll = -Math.sin(epCamU * Math.PI) * 0.042 * motionScale;
       }
       camera.lookAt(finalLookTarget);
+      if (Math.abs(epBankRoll) > 0.0001) {
+        camera.rotateZ(epBankRoll);
+      }
     } else {
       camera.position.copy(boxCamPos);
       camera.lookAt(boxLookTarget);
@@ -716,6 +773,7 @@ export function mountAsciiBoxScene(
       camera,
       chakraProgress: stage.tenthChakraProgress,
       settleProgress: stage.tenthFinaleSettleProgress,
+      epilogueCameraProgress: stage.epilogueCameraProgress,
       targetAnchor: darshanPamphlet.sanctuaryAnchor,
     });
     signatureEpilogue.update({

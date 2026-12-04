@@ -3,8 +3,7 @@ import { clamp, damp } from '@/lib/asciiRamp';
 import {
   buildBoxAndSpiralTrackPoints,
   pickRibbonEdgeExit,
-  sampleEpilogueClimbPoint,
-  sampleEpilogueOrbitPoint,
+  sampleEpilogueCometPoint,
   type RibbonEdgeExit,
 } from '@/lib/ribbonKinematics';
 import type { ScrollStageState } from '@/lib/scrollTimeline';
@@ -336,9 +335,9 @@ export function createRibbonActor(
     0.5
   );
 
-  // Reusable 56-station Epilogue spline: enters below Darshan, orbits 5 full 360° rotations around it, climbs straight up, then sweeps open "Ahammed Yusuf B"
+  // Reusable 22-station Epilogue comet spline: rises from Chakra heart across horizon arc, then sweeps open "Ahammed Yusuf B"
   const epilogueCtrlPts: THREE.Vector3[] = Array.from(
-    { length: 56 },
+    { length: 22 },
     () => new THREE.Vector3()
   );
   const epilogueCurve = new THREE.CatmullRomCurve3(
@@ -888,77 +887,63 @@ export function createRibbonActor(
           2 * planeDist * Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5));
         const visW = visH * camera.aspect;
 
-        // 1. Enter from below Darshan and orbit 5 complete 360° rotations around the pamphlet (indices 0..41)
-        for (let i = 0; i <= 41; i++) {
-          const pt = sampleEpilogueOrbitPoint(i / 41, epDarshanPos);
+        // 1. Single celestial comet arc rising from Chakra heart over horizon to lower-left of signature (indices 0..16)
+        for (let i = 0; i <= 16; i++) {
+          const pt = sampleEpilogueCometPoint(i / 16, epDarshanPos, epCenterPos);
           epilogueCtrlPts[i].set(pt.x, pt.y, pt.z);
         }
-        // 2. Continue C1-smoothly from the left edge of the 5th orbit straight UP to the signature sanctuary (indices 42..50)
-        for (let i = 1; i <= 9; i++) {
-          const pt = sampleEpilogueClimbPoint(
-            i / 9,
-            epDarshanPos,
-            epCenterPos
-          );
-          epilogueCtrlPts[41 + i].set(pt.x, pt.y, pt.z);
-        }
-        // 3. Curve cleanly up-right from left approach into "Ahammed Yusuf B" underline, then clear upper-right exit (indices 51..55)
-        epilogueCtrlPts[51]
+        // 2. Curve cleanly up-right into "Ahammed Yusuf B" underline, then clear upper-right exit (indices 17..21)
+        epilogueCtrlPts[17]
           .copy(epSigStartPos)
           .addScaledVector(camRight, -0.24)
           .addScaledVector(camUp, -0.22)
           .addScaledVector(negCamForward, 0.19);
-        epilogueCtrlPts[52]
+        epilogueCtrlPts[18]
           .copy(epSigStartPos)
           .addScaledVector(negCamForward, 0.16);
-        epilogueCtrlPts[53]
+        epilogueCtrlPts[19]
           .copy(epSigMidPos)
           .addScaledVector(camUp, 0.015)
           .addScaledVector(negCamForward, 0.17);
-        epilogueCtrlPts[54]
+        epilogueCtrlPts[20]
           .copy(epSigEndPos)
           .addScaledVector(negCamForward, 0.16);
-        epilogueCtrlPts[55]
+        epilogueCtrlPts[21]
           .copy(epCenterPos)
           .addScaledVector(camRight, visW * 1.35)
           .addScaledVector(camUp, visH * 0.72)
           .addScaledVector(negCamForward, 0.12);
 
-        epilogueCurve.arcLengthDivisions = 640;
+        epilogueCurve.arcLengthDivisions = 360;
         epilogueCurve.updateArcLengths();
 
-        // Calibrated to curve arc-length milestones:
-        // - 0.00..0.50 epilogueP (u 0.02..0.77): 5 full 360° orbits around Darshan while camera watches
-        // - 0.50..0.78 epilogueP (u 0.77..0.88): climbs vertically straight UP with camera following in center frame
-        // - 0.77..0.95 epilogueP (u 0.88..0.94): sweeps open "Ahammed Yusuf B" left-to-right in sync with underline reveal
-        // - 0.92..1.00 epilogueP (u 0.94..1.00): glides upper-right off screen & fades cleanly
-        const orbitLead = smoothstep(clamp(epilogueP / 0.5, 0, 1));
-        const climbLead = smoothstep(clamp((epilogueP - 0.5) / 0.28, 0, 1));
-        const sweepSig = smoothstep(clamp((epilogueP - 0.77) / 0.18, 0, 1));
-        const exitSky = smoothstep(clamp((epilogueP - 0.92) / 0.08, 0, 1));
+        // Sync comet ascent (0.00..0.62), signature underline sweep (0.58..0.90), and luminous sky fade exit (0.84..1.00)
+        const ascendLead = smoothstep(clamp(epilogueP / 0.62, 0, 1));
+        const sweepSig = smoothstep(clamp((epilogueP - 0.58) / 0.32, 0, 1));
+        const exitSky = smoothstep(clamp((epilogueP - 0.84) / 0.16, 0, 1));
 
         const headRaw =
-          0.02 + 0.75 * orbitLead + 0.11 * climbLead + 0.058 * sweepSig + 0.16 * exitSky;
-        const tailPos = clamp(headRaw - 0.105, 0, 0.992);
-        const headClamped = clamp(headRaw, tailPos + 0.008, 1);
-        satinMat.opacity = 1 - smoothstep((epilogueP - 0.93) / 0.06);
+          0.02 + 0.62 * ascendLead + 0.19 * sweepSig + 0.32 * exitSky;
+        const tailPos = clamp(headRaw - 0.19, 0, 0.992);
+        const headClamped = clamp(headRaw, tailPos + 0.01, 1);
+        satinMat.opacity = 1 - smoothstep((epilogueP - 0.88) / 0.1);
 
         extrudeCameraStreamer(
           epilogueCurve,
           tailPos,
           headClamped,
-          epilogueP * 9.0 + elapsed * 3.4,
-          (u) => 0.068 * (0.3 + 0.7 * Math.sin(u * Math.PI)),
+          epilogueP * 7.5 + elapsed * 3.2,
+          (u) => 0.062 * (0.2 + 0.8 * Math.sin(u * Math.PI)),
           false
         );
 
-        // Emit stardust motes from the ribbon's leading tip, richest during the signature sweep
+        // Emit warm champagne-gold & rose stardust motes from the comet head along ascent & signature trace
         const moved =
           prevEpilogueHeadU < 0 || Math.abs(headClamped - prevEpilogueHeadU) > 0.0004;
         prevEpilogueHeadU = headClamped;
         if (moved && epilogueP < 0.985) {
           epilogueCurve.getPointAt(headClamped, _stardustTip);
-          const inSigSweep = epilogueP >= 0.72;
+          const inSigSweep = epilogueP >= 0.54;
           const burstCount = inSigSweep ? 2 : 1;
           for (let m = 0; m < burstCount; m++) {
             spawnStardustMote(_stardustTip, inSigSweep);

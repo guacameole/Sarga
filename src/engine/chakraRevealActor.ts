@@ -7,6 +7,7 @@ export interface ChakraRevealUpdateParams {
   camera: THREE.Camera;
   chakraProgress: number;
   settleProgress: number;
+  epilogueCameraProgress?: number;
   targetAnchor: THREE.Object3D;
 }
 
@@ -364,9 +365,12 @@ export function createChakraRevealActor(
       camera,
       chakraProgress,
       settleProgress,
+      epilogueCameraProgress = 0,
       targetAnchor,
     }) => {
-      if (chakraProgress <= 0.002) {
+      const epExitFade =
+        1 - smoothstep(clamp((epilogueCameraProgress - 0.56) / 0.38, 0, 1));
+      if (chakraProgress <= 0.002 || epExitFade <= 0.004) {
         group.visible = false;
         light.intensity = 0;
         return;
@@ -388,7 +392,11 @@ export function createChakraRevealActor(
         .copy(targetWorld)
         .addScaledVector(camRight, entryXOffset * oneMinus * oneMinus)
         .addScaledVector(camUp, entryYOffset * oneMinus);
-      group.quaternion.copy(camera.quaternion);
+      if (epilogueCameraProgress > 0.001) {
+        group.quaternion.identity();
+      } else {
+        group.quaternion.copy(camera.quaternion);
+      }
 
       light.position
         .copy(group.position)
@@ -423,10 +431,17 @@ export function createChakraRevealActor(
       frontOuterMat.opacity = clamp(frontAlpha * 0.9, 0, 0.92);
       frontInnerMat.opacity = clamp(frontAlpha * 0.88, 0, 0.9);
 
+      const eclipseFlare =
+        smoothstep(clamp(epilogueCameraProgress / 0.25, 0, 1)) *
+        (1 - smoothstep(clamp((epilogueCameraProgress - 0.32) / 0.42, 0, 1)));
+
       const backEnter = smoothstep(clamp((chakraProgress - 0.38) / 0.32, 0, 1));
-      const backAlpha = backEnter * (0.36 + settleProgress * 0.24);
+      const backAlpha =
+        backEnter * (0.36 + settleProgress * 0.24 + eclipseFlare * 0.28) * epExitFade;
       const backScale =
-        THREE.MathUtils.lerp(0.95, 1.48, backEnter) + settleProgress * 0.25;
+        THREE.MathUtils.lerp(0.95, 1.48, backEnter) +
+        settleProgress * 0.25 +
+        eclipseFlare * 0.22;
 
       // Strictly placed deeper (-Z along local group looking toward camera = away from camera!)
       backOuterMesh.position.set(0, 0, -0.55);
@@ -435,26 +450,26 @@ export function createChakraRevealActor(
       backInnerMesh.scale.setScalar(backScale);
       backOuterMesh.rotation.z = rotSpin * 0.6;
       backInnerMesh.rotation.z = -rotSpin * 0.85;
-      backOuterMat.opacity = clamp(backAlpha, 0, 0.65);
-      backInnerMat.opacity = clamp(backAlpha * 0.92, 0, 0.6);
+      backOuterMat.opacity = clamp(backAlpha, 0, 0.82);
+      backInnerMat.opacity = clamp(backAlpha * 0.94, 0, 0.78);
 
       flashMesh.position.set(0, 0, 0.3);
-      flashMesh.scale.setScalar(0.28 + flashEnv * 1.45);
+      flashMesh.scale.setScalar(0.28 + Math.max(flashEnv, eclipseFlare * 0.75) * 1.45);
       flashMesh.rotation.z = elapsed * 0.22;
       flashMat.opacity = clamp(
-        flashEnv * 0.78 + frontAlpha * 0.24,
+        (flashEnv * 0.78 + frontAlpha * 0.24 + eclipseFlare * 0.48) * epExitFade,
         0,
         0.92
       );
 
       waveMesh.position.set(0, 0, 0.28);
       waveMesh.scale.setScalar(0.2 + waveU * 2.0);
-      waveMat.opacity = clamp(waveFade * 0.62, 0, 0.68);
+      waveMat.opacity = clamp(waveFade * 0.62 * epExitFade, 0, 0.68);
 
       light.intensity = clamp(
-        descendMix * 2.0 + flashEnv * 5.8 + backEnter * 1.8,
+        (descendMix * 2.0 + flashEnv * 5.8 + backEnter * 1.8 + eclipseFlare * 3.6) * epExitFade,
         0,
-        9
+        9.5
       );
     },
     dispose: () => {

@@ -131,7 +131,10 @@ export function createSignatureEpilogueActor(
         float goldEdge = exp(-pow((vSigUv.x - (edgeFront - 0.03)) / 0.06, 2.0))
           * smoothstep(0.02, 0.14, uSigReveal)
           * (1.0 - smoothstep(0.88, 1.0, uSigReveal));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.84, 0.46), goldEdge * 0.72);
+        float shimmerWave = exp(-pow((vSigUv.x - mix(-0.15, 1.15, clamp((uSigReveal - 0.72) / 0.28, 0.0, 1.0))) / 0.09, 2.0))
+          * smoothstep(0.72, 0.82, uSigReveal)
+          * (1.0 - smoothstep(0.92, 1.0, uSigReveal));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.84, 0.46), goldEdge * 0.72 + shimmerWave * 0.55);
         diffuseColor.a *= gate * revealMask;`
       );
   };

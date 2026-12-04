@@ -165,28 +165,26 @@ describe('computeScrollStage', () => {
     expect(letterBottom.isReadingTenthLetter).toBe(true);
   });
 
-  it('transitions from Darshan to 5-rotation orbiting ribbon, then camera climb and cursive "Ahammed Yusuf B" reveal', () => {
-    const orbitingDarshan = computeScrollStage(toTrack(0.918));
-    expect(orbitingDarshan.epilogueCameraProgress).toBe(0);
-    expect(orbitingDarshan.epilogueRibbonProgress).toBeGreaterThan(0.2);
-    expect(orbitingDarshan.epilogueRibbonProgress).toBeLessThan(0.35);
-    expect(orbitingDarshan.signatureRevealProgress).toBe(0);
-    expect(orbitingDarshan.isEpilogueFlying).toBe(true);
+  it('transitions from Darshan to Chakra Eclipse camera arc, single comet streak, and cursive "Ahammed Yusuf B" reveal', () => {
+    const altarArcEarly = computeScrollStage(toTrack(0.912));
+    expect(altarArcEarly.epilogueCameraProgress).toBeGreaterThan(0.1);
+    expect(altarArcEarly.epilogueCameraProgress).toBeLessThan(0.25);
+    expect(altarArcEarly.epilogueRibbonProgress).toBe(0);
+    expect(altarArcEarly.signatureRevealProgress).toBe(0);
+    expect(altarArcEarly.isEpilogueFlying).toBe(true);
 
-    const epCamMid = computeScrollStage(toTrack(0.956));
-    expect(epCamMid.epilogueCameraProgress).toBeGreaterThan(0.45);
-    expect(epCamMid.epilogueCameraProgress).toBeLessThan(0.55);
-    expect(epCamMid.epilogueRibbonProgress).toBeGreaterThan(0.6);
-    expect(epCamMid.signatureRevealProgress).toBe(0);
-    expect(epCamMid.isEpilogueFlying).toBe(true);
+    const craneMid = computeScrollStage(toTrack(0.929));
+    expect(craneMid.epilogueCameraProgress).toBeCloseTo(0.5, 4);
+    expect(craneMid.epilogueRibbonProgress).toBeGreaterThan(0.15);
+    expect(craneMid.signatureRevealProgress).toBe(0);
+    expect(craneMid.isEpilogueFlying).toBe(true);
 
-    const sweeping = computeScrollStage(toTrack(0.978));
+    const sweeping = computeScrollStage(toTrack(0.97));
     expect(sweeping.epilogueCameraProgress).toBe(1);
-    expect(sweeping.signatureRevealProgress).toBeGreaterThan(0.45);
-    expect(sweeping.signatureRevealProgress).toBeLessThan(0.55);
+    expect(sweeping.signatureRevealProgress).toBeCloseTo(0.5, 4);
     expect(sweeping.isEpilogueFlying).toBe(true);
 
-    const sigDone = computeScrollStage(toTrack(0.99));
+    const sigDone = computeScrollStage(toTrack(0.988));
     expect(sigDone.signatureRevealProgress).toBe(1);
     expect(sigDone.epilogueRibbonProgress).toBe(1);
     expect(sigDone.isReadingSignature).toBe(true);

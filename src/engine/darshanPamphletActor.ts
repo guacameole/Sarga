@@ -463,6 +463,8 @@ export function createDarshanPamphletActor(initialFonts: {
     roughness: 0.86,
     metalness: 0.0,
     envMapIntensity: 0.25,
+    transparent: true,
+    opacity: 1,
   });
 
   const letterMat = new THREE.MeshStandardMaterial({
@@ -475,6 +477,8 @@ export function createDarshanPamphletActor(initialFonts: {
     roughness: 0.88,
     metalness: 0.0,
     envMapIntensity: 0.22,
+    transparent: true,
+    opacity: 1,
   });
   const innerTextMask = installFoldedTextRevealMask(letterMat);
 
@@ -486,6 +490,8 @@ export function createDarshanPamphletActor(initialFonts: {
     emissiveIntensity: 0.1,
     roughness: 0.9,
     metalness: 0.0,
+    transparent: true,
+    opacity: 1,
   });
 
   const { width, panelDepth: pH, unfoldedDepth, thickness: T } =
@@ -769,22 +775,35 @@ export function createDarshanPamphletActor(initialFonts: {
       const gentleFloat =
         Math.sin(elapsed * 1.15) * 0.025 * smoothJourney * (1 - avgOpen * 0.6);
 
+      const epBowU = smoothstep(clamp(stage.epilogueCameraProgress / 0.44, 0, 1));
+      const epFade = 1 - smoothstep(clamp((epBowU - 0.18) / 0.72, 0, 1));
+      rootGroup.visible = epFade > 0.004;
+      coverMat.opacity = epFade;
+      letterMat.opacity = epFade;
+      backDarkMat.opacity = epFade;
+      letterMat.emissiveIntensity = 0.18 + epBowU * 0.45 * epFade;
+
       rootGroup.position
         .copy(flightPos)
         .addScaledVector(camUp, panOffsetUp + gentleFloat);
+      rootGroup.position.z -= epBowU * 0.42;
       rootGroup.scale.setScalar(finalScale);
 
-      // Orientation: rests flat -> banks heroically during space flight -> faces camera squarely
+      // Orientation: rests flat -> banks heroically during space flight -> holds fixed world sanctuary pose during Altar Tilt-Up bow
       const orientMix = smoothstep(clamp((smoothJourney - 0.22) / 0.65, 0, 1));
       const flightBank = Math.sin(smoothJourney * Math.PI);
       const shakeRoll = -smoothTremor * 0.35;
       wobbleEuler.set(
-        flightBank * -0.18,
+        flightBank * -0.18 - epBowU * 0.88,
         flightBank * 0.24,
         flightBank * -0.16 + shakeRoll
       );
       wobbleQuat.setFromEuler(wobbleEuler);
-      targetQuat.copy(camera.quaternion).multiply(faceCamOffset).multiply(wobbleQuat);
+      if (stage.epilogueCameraProgress > 0.001) {
+        targetQuat.copy(faceCamOffset).multiply(wobbleQuat);
+      } else {
+        targetQuat.copy(camera.quaternion).multiply(faceCamOffset).multiply(wobbleQuat);
+      }
       rootGroup.quaternion.slerpQuaternions(trayWorldQuat, targetQuat, orientMix);
 
       if (smoothJourney <= 0.001) {

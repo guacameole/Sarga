@@ -146,44 +146,25 @@ export function buildBoxAndSpiralTrackPoints(
 }
 
 /**
- * Computes a point along the 5-turn 360° Epilogue orbit around Darshan:
- * emerges from below Darshan (`y - 3.6`), wraps 5 complete 360° revolutions (`10 * PI` rad)
- * around the unfolded pamphlet, and exits cleanly on the left (`-X`, `+Z` tangent) at `y + 1.48`.
+ * Single sweeping celestial comet trajectory for the "Altar Tilt-Up" finale:
+ * ignites from the glowing Chakra heart once Darshan bows open, arcs gracefully
+ * right and forward over the mandala horizon, and curves cleanly lower-left
+ * beneath `epilogueCenter` to etch `"Ahammed Yusuf B"`.
  */
-export function sampleEpilogueOrbitPoint(
-  uOrbit: number,
-  darshanCenter: { x: number; y: number; z: number }
-): { x: number; y: number; z: number } {
-  const t = clamp(uOrbit, 0, 1);
-  const entryMix = smoothstep(clamp(t / 0.12, 0, 1));
-  const yBottom = darshanCenter.y - 3.6;
-  const yOrbit = lerp(darshanCenter.y - 1.38, darshanCenter.y + 1.48, smoothstep(t));
-  const y = lerp(yBottom, yOrbit, entryMix);
-  const radiusX = lerp(1.5, 1.74, entryMix);
-  const radiusZ = lerp(0.95, 1.28, entryMix);
-  // Exactly 5 complete 360° revolutions (-0.5*PI -> 9.5*PI), finishing on left (-X) moving +Z
-  const theta = -0.5 * Math.PI + t * 10 * Math.PI;
-  return {
-    x: darshanCenter.x + Math.sin(theta) * radiusX,
-    y,
-    z: darshanCenter.z + Math.cos(theta) * radiusZ,
-  };
-}
-
-/**
- * Continues C1-smoothly from the end of `sampleEpilogueOrbitPoint(1)` straight upward
- * toward the top signature sanctuary, arriving lower-left beneath `sigStart`.
- */
-export function sampleEpilogueClimbPoint(
-  uClimb: number,
+export function sampleEpilogueCometPoint(
+  uComet: number,
   darshanCenter: { x: number; y: number; z: number },
   epilogueCenter: { x: number; y: number; z: number }
 ): { x: number; y: number; z: number } {
-  const t = clamp(uClimb, 0, 1);
+  const t = clamp(uComet, 0, 1);
   const s = smoothstep(t);
   return {
-    x: lerp(darshanCenter.x - 1.74, epilogueCenter.x - 1.98, s),
-    y: lerp(darshanCenter.y + 1.48, epilogueCenter.y - 0.92, s),
-    z: lerp(darshanCenter.z, epilogueCenter.z + 0.24, s) + Math.sin(t * Math.PI) * 0.42,
+    x:
+      lerp(darshanCenter.x, epilogueCenter.x - 1.92, s) +
+      Math.sin(t * Math.PI) * 2.35,
+    y: lerp(darshanCenter.y, epilogueCenter.y - 0.88, s),
+    z:
+      lerp(darshanCenter.z - 0.15, epilogueCenter.z + 0.25, s) +
+      Math.sin(t * Math.PI * 0.85) * 2.1,
   };
 }
