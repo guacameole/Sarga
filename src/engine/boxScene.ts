@@ -25,10 +25,8 @@ import { createLotusRipActor } from './lotusRipActor';
 import { createMailerBoxModel } from './mailerBoxGeometry';
 import { createPeacockFeatherActor } from './peacockFeatherActor';
 import { createRibbonActor } from './ribbonActor';
-import {
-  createSignatureEpilogueActor,
-  EPILOGUE_CENTER,
-} from './signatureEpilogueActor';
+import { createSignatureEpilogueActor, EPILOGUE_CENTER } from './signatureEpilogueActor';
+import { createSpacePrologueActor } from './spacePrologueActor';
 import { createThresholdPamphletActor } from './thresholdPamphletActor';
 import {
   createTrikalaPamphletActor,
@@ -39,6 +37,7 @@ import { clamp, damp, nearestAngleTarget } from '@/lib/asciiRamp';
 import { computeTuckTopKinematics } from '@/lib/boxKinematics';
 import { computeCinematicCameraOffset } from '@/lib/constellationTour';
 import { computeOpeningCameraOffset } from '@/lib/openingBurst';
+import { computeSpacePrologueFrame } from '@/lib/spacePrologue';
 import { DUSK_DIMENSIONS } from '@/lib/duskPamphletData';
 import { FACE_DIMENSIONS } from '@/lib/facePamphletData';
 import { FLUTE_DIMENSIONS } from '@/lib/flutePamphletData';
@@ -332,6 +331,9 @@ export function mountAsciiBoxScene(
   const celestialBackdrop = createCelestialBackdropActor();
   scene3d.add(celestialBackdrop.group);
 
+  const spacePrologue = createSpacePrologueActor();
+  scene3d.add(spacePrologue.group, spacePrologue.light);
+
   const motesBundle = createInteriorMotes();
   boxParts.baseGroup.add(motesBundle.group);
 
@@ -556,8 +558,23 @@ export function mountAsciiBoxScene(
       camOffset.lookZ * motionScale
     );
 
-    boxParts.interiorLight.intensity = k.interiorLightIntensity * 0.55;
+    const inPrologue = stage.prologueProgress < 0.996;
+    const boxReveal = stage.boxRevealProgress;
+    boxParts.root.visible = boxReveal > 0.005;
+    boxParts.root.scale.setScalar(0.9 + 0.1 * boxReveal);
+    hemiLight.intensity = 0.72 * boxReveal;
+    keyLight.intensity = 2.4 * boxReveal;
+    fillLight.intensity = 0.78 * boxReveal;
+    rimLight.intensity = 1.45 * boxReveal;
+
+    boxParts.interiorLight.intensity = k.interiorLightIntensity * 0.55 * boxReveal;
     boxParts.root.updateMatrixWorld(true);
+
+    const prologueFrame = computeSpacePrologueFrame(
+      stage.prologueProgress,
+      boxCamPos,
+      boxLookTarget
+    );
 
     const journeyU = stage.tenthCardJourneyProgress;
     const epFovBoost =
@@ -566,6 +583,7 @@ export function mountAsciiBoxScene(
       35 +
       (camOffset.fovDelta * motionScale + openCam.fovDelta) *
         (journeyU > 0.001 ? clamp(1 - journeyU * 4, 0, 1) : 1) +
+      (inPrologue ? prologueFrame.fovDelta * motionScale : 0) +
       epFovBoost;
     if (Math.abs(camera.fov - targetFov) > 0.005) {
       camera.fov = targetFov;
@@ -660,6 +678,12 @@ export function mountAsciiBoxScene(
       camera.lookAt(finalLookTarget);
       if (Math.abs(epBankRoll) > 0.0001) {
         camera.rotateZ(epBankRoll);
+      }
+    } else if (inPrologue) {
+      camera.position.set(prologueFrame.camX, prologueFrame.camY, prologueFrame.camZ);
+      camera.lookAt(prologueFrame.lookX, prologueFrame.lookY, prologueFrame.lookZ);
+      if (Math.abs(prologueFrame.bankRoll) > 0.0001) {
+        camera.rotateZ(prologueFrame.bankRoll * motionScale);
       }
     } else {
       camera.position.copy(boxCamPos);
@@ -818,6 +842,15 @@ export function mountAsciiBoxScene(
       },
     });
 
+    ribbon.group.visible = ribbon.group.visible && boxReveal > 0.005;
+    spacePrologue.update({
+      elapsed,
+      camera,
+      frame: prologueFrame,
+      boxPosition: boxParts.root.position,
+      boxRotation: boxParts.root.rotation,
+    });
+
     openingGlow.update({ elapsed, stage, motionScale, camera });
 
     const glowSurge =
@@ -916,6 +949,7 @@ export function mountAsciiBoxScene(
       signatureEpilogue.dispose();
       ribbon.dispose();
       celestialBackdrop.dispose();
+      spacePrologue.dispose();
       boxParts.dispose();
       openingGlow.dispose();
       motesBundle.dispose();

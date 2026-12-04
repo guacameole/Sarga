@@ -400,6 +400,12 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
       currentMood.lerp(targetMood, 1 - Math.exp(-3.2 * tDelta));
       haloMat.color.copy(currentMood);
 
+      const spaceVis = stage.spaceRevealProgress;
+      group.visible = spaceVis > 0.002;
+      if (!group.visible) {
+        return;
+      }
+
       // Auto-duck background elements cleanly when reading foreground cards
       const readDuck = 1 - stage.backdropDim * 0.88;
       const openLift = 1 + stage.boxOpenProgress * 0.32;
@@ -410,7 +416,7 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
 
       haloMesh.position.set(px * 0.7, 0.22 + py * 0.7, -6.8);
       haloMesh.scale.setScalar((1.0 + 0.06 * Math.sin(elapsed * 0.45)) * aspectScale);
-      haloMat.opacity = clamp((0.24 + stage.boxOpenProgress * 0.1) * readDuck, 0.04, 0.42);
+      haloMat.opacity = clamp((0.24 + stage.boxOpenProgress * 0.1) * readDuck, 0.04, 0.42) * spaceVis;
 
       outerMandalaMesh.position.set(px * 0.45, 0.18 + py * 0.45, -5.8);
       outerMandalaMesh.rotation.z = elapsed * 0.024 * motionScale;
@@ -424,7 +430,7 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
         0.12 * openLift * readDuck * (1 - chakraTakeover * 0.85),
         0.015,
         0.22
-      );
+      ) * spaceVis;
 
       innerLotusMesh.position.set(px * 0.55, 0.18 + py * 0.55, -5.65);
       innerLotusMesh.rotation.z = -elapsed * 0.036 * motionScale;
@@ -434,7 +440,7 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
         0.14 * openLift * readDuck * (1 - chakraTakeover * 0.85),
         0.015,
         0.25
-      );
+      ) * spaceVis;
 
       // Twinkle starlight vertices softly & orbit at glacial pace
       for (let i = 0; i < STAR_COUNT; i++) {
@@ -451,7 +457,7 @@ export function createCelestialBackdropActor(): CelestialBackdropActor {
 
       stars.position.set(px * 1.15, py * 0.85, 0);
       stars.rotation.z = elapsed * 0.006 * motionScale;
-      starMat.opacity = clamp((0.68 + stage.boxOpenProgress * 0.22) * readDuck, 0.16, 0.92);
+      starMat.opacity = clamp((0.68 + stage.boxOpenProgress * 0.22) * readDuck, 0.16, 0.92) * spaceVis;
     },
     dispose: () => {
       haloGeo.dispose();

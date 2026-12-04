@@ -4,12 +4,16 @@ import {
   DARSHAN_TRACK_END,
   DARSHAN_TRACK_START,
   OPENING_TRACK_END,
+  PROLOGUE_TRACK_END,
 } from '@/lib/scrollTimeline';
 
 /** Inverse of mapTrackToTimeline so tests probe real normalized scroll-track positions. */
 function toTrack(virtualP: number): number {
   if (virtualP <= 0.056) {
-    return (virtualP / 0.056) * OPENING_TRACK_END;
+    return (
+      PROLOGUE_TRACK_END +
+      (virtualP / 0.056) * (OPENING_TRACK_END - PROLOGUE_TRACK_END)
+    );
   }
   if (virtualP <= 0.68) {
     return (
@@ -32,8 +36,11 @@ function toTrack(virtualP: number): number {
 }
 
 describe('computeScrollStage', () => {
-  it('starts fully wrapped, closed, and folded at scroll 0', () => {
+  it('starts in pure black space at scroll 0 and completes the starlight beam reveal before opening', () => {
     const state = computeScrollStage(0);
+    expect(state.prologueProgress).toBe(0);
+    expect(state.spaceRevealProgress).toBe(0);
+    expect(state.boxRevealProgress).toBe(0);
     expect(state.ribbonUnwrapProgress).toBe(0);
     expect(state.boxOpenProgress).toBe(0);
     expect(state.pamphletLiftProgress).toBe(0);
@@ -44,6 +51,12 @@ describe('computeScrollStage', () => {
     expect(state.backdropDim).toBe(0);
     expect(state.isReading).toBe(false);
     expect(state.isFlownOff).toBe(false);
+
+    const prologueDone = computeScrollStage(PROLOGUE_TRACK_END);
+    expect(prologueDone.prologueProgress).toBe(1);
+    expect(prologueDone.spaceRevealProgress).toBe(1);
+    expect(prologueDone.boxRevealProgress).toBe(1);
+    expect(prologueDone.ribbonUnwrapProgress).toBe(0);
   });
 
   it('allocates expanded scroll duration to the Darshan finale chapter', () => {

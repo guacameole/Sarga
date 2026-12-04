@@ -43,6 +43,8 @@ import type { ScrollStageState } from '@/lib/scrollTimeline';
 import styles from './AsciiBoxStage.module.css';
 
 type StageBeat =
+  | 'prologue'
+  | 'prologueBurst'
   | 'closed'
   | 'unwrapping'
   | 'openingGlow'
@@ -102,6 +104,10 @@ type ReadingFocus =
 
 function resolveHint(beat: StageBeat): string {
   switch (beat) {
+    case 'prologue':
+      return '[ scroll down ]';
+    case 'prologueBurst':
+      return '[ a light awakens... ]';
     case 'closed':
       return '[ scroll down to unwrap ]';
     case 'unwrapping':
@@ -165,14 +171,15 @@ function resolveHint(beat: StageBeat): string {
 
 export default function AsciiBoxStage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cosmosRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<BoxSceneController | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const lastUiRef = useRef<{ beat: StageBeat; readingFocus: ReadingFocus }>({
-    beat: 'closed',
+    beat: 'prologue',
     readingFocus: 'none',
   });
 
-  const [beat, setBeat] = useState<StageBeat>('closed');
+  const [beat, setBeat] = useState<StageBeat>('prologue');
   const [readingFocus, setReadingFocus] = useState<ReadingFocus>('none');
   const [webglError, setWebglError] = useState(false);
 
@@ -203,6 +210,9 @@ export default function AsciiBoxStage() {
     const handleStageChange = (stage: ScrollStageState) => {
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleX(${stage.scrollProgress.toFixed(4)})`;
+      }
+      if (cosmosRef.current) {
+        cosmosRef.current.style.opacity = stage.spaceRevealProgress.toFixed(4);
       }
 
       let nextBeat: StageBeat = 'closed';
@@ -286,6 +296,10 @@ export default function AsciiBoxStage() {
         nextBeat = 'openingGlow';
       } else if (stage.ribbonUnwrapProgress > 0.04) {
         nextBeat = 'unwrapping';
+      } else if (stage.prologueProgress < 0.52) {
+        nextBeat = 'prologue';
+      } else if (stage.boxRevealProgress < 0.96) {
+        nextBeat = 'prologueBurst';
       }
 
       const nextFocus: ReadingFocus = stage.isReadingSignature
@@ -369,7 +383,7 @@ export default function AsciiBoxStage() {
       document.documentElement.scrollHeight - window.innerHeight
     );
     const current = window.scrollY / maxScroll;
-    let targetRatio = 0.052;
+    let targetRatio = 0.082;
     if (current >= 0.992) {
       targetRatio = 0;
     } else if (current >= 0.974) {
@@ -418,10 +432,8 @@ export default function AsciiBoxStage() {
       targetRatio = 0.181;
     } else if (current >= 0.1) {
       targetRatio = 0.151;
-    } else if (current >= 0.071) {
-      targetRatio = 0.119;
-    } else if (current >= 0.048) {
-      targetRatio = 0.076;
+    } else if (current >= 0.082) {
+      targetRatio = 0.167;
     }
     window.scrollTo({
       top: Math.round(targetRatio * maxScroll),
@@ -476,6 +488,7 @@ export default function AsciiBoxStage() {
         onPointerLeave={handlePointerLeave}
         onKeyDown={handleKeyDown}
       >
+        <div ref={cosmosRef} className={styles.cosmosBackdrop} aria-hidden="true" />
         <canvas ref={canvasRef} className={styles.canvas} />
         {readingFocus !== 'none' && (
           <p className={styles.srOnly}>
