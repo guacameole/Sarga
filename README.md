@@ -1,6 +1,6 @@
-# Ananta
+# Sarga
 
-**Ananta** (*infinite / boundless*) is a scroll-driven 3D-to-ASCII web experience built with Next.js, TypeScript, Three.js, Anime.js, custom WebGL2 shaders, and a subtle scroll-triggered soundtrack, designed for private deployment on Vercel.
+**Sarga** (*creation / unfolding*) is a scroll-driven 3D-to-ASCII web experience built with Next.js, TypeScript, Three.js, Anime.js, custom WebGL2 shaders, and a subtle scroll-triggered soundtrack, designed for private deployment on Vercel.
 
 ---
 
