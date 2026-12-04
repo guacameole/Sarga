@@ -86,23 +86,31 @@ function smoothstep(t: number): number {
   return x * x * (3 - 2 * x);
 }
 
-export const OPENING_TRACK_END = 0.099;
-export const DARSHAN_TRACK_START = 0.558;
-export const DARSHAN_TRACK_END = 0.863;
+export const PROLOGUE_TRACK_END = 0.082;
+export const OPENING_TRACK_END = 0.171;
+export const DARSHAN_TRACK_START = 0.568;
+export const DARSHAN_TRACK_END = 0.867;
 const OPENING_VIRTUAL_END = 0.056;
 const DARSHAN_VIRTUAL_START = 0.68;
 const DARSHAN_VIRTUAL_END = 0.895;
 
 /**
- * Maps real scroll track position `s` (across 4550dvh) after the automatic space prologue:
- * - 0.0000 -> 0.0990 (~450dvh): Complete ribbon exit, full backwards lid open + rising golden column, shake & burst, outer lasso gather
- * - 0.0990 -> 0.5580 (~2088dvh): Keepsakes #1..#9
- * - 0.5580 -> 0.8630 (~1388dvh): Darshan flight, moderate cover, Chakra & reading
- * - 0.8630 -> 1.0000 (~623dvh): Starlight comet & signature epilogue
+ * Maps real scroll track position `s` (across 4950dvh):
+ * - 0.0000 -> 0.0680 (~337dvh): Empty-space Prologue — glowing starlight emerges, camera tracks & settles, light beam reveals box
+ * - 0.0680 -> 0.1590 (~450dvh): Complete ribbon exit, full backwards lid open + rising golden column, shake & burst, outer lasso gather
+ * - 0.1590 -> 0.5620 (~1995dvh): Keepsakes #1..#9
+ * - 0.5620 -> 0.8650 (~1500dvh): Darshan flight, moderate cover, Chakra & reading
+ * - 0.8650 -> 1.0000 (~668dvh): Starlight comet & signature epilogue
  */
 function mapTrackToTimeline(s: number): number {
+  if (s <= PROLOGUE_TRACK_END) {
+    return 0;
+  }
   if (s <= OPENING_TRACK_END) {
-    return (s / OPENING_TRACK_END) * OPENING_VIRTUAL_END;
+    return (
+      ((s - PROLOGUE_TRACK_END) / (OPENING_TRACK_END - PROLOGUE_TRACK_END)) *
+      OPENING_VIRTUAL_END
+    );
   }
   if (s <= DARSHAN_TRACK_START) {
     return (
@@ -126,20 +134,14 @@ function mapTrackToTimeline(s: number): number {
 }
 
 /**
- * Maps normalized scroll progress [0, 1] across the box-burst opening,
- * all ten keepsakes, and closing signature epilogue, paired with the
- * time-driven automatic space prologue progress [0, 1].
+ * Maps normalized scroll progress [0, 1] across the empty-space light prologue,
+ * dramatic box-burst opening, all ten keepsakes, and closing signature epilogue.
  */
-export function computeScrollStage(
-  rawProgress: number,
-  autoPrologueProgress = 1
-): ScrollStageState {
+export function computeScrollStage(rawProgress: number): ScrollStageState {
   const s = Number.isFinite(rawProgress) ? clamp(rawProgress, 0, 1) : 0;
-  const prologueProgress = Number.isFinite(autoPrologueProgress)
-    ? clamp(autoPrologueProgress, 0, 1)
-    : 1;
-  const spaceRevealProgress = smoothstep((prologueProgress - 0.83) / 0.15);
-  const boxRevealProgress = smoothstep((prologueProgress - 0.83) / 0.15);
+  const prologueProgress = clamp(s / PROLOGUE_TRACK_END, 0, 1);
+  const spaceRevealProgress = smoothstep((prologueProgress - 0.78) / 0.19);
+  const boxRevealProgress = smoothstep((prologueProgress - 0.76) / 0.22);
   const p = mapTrackToTimeline(s);
 
   const ribbonUnwrapProgress = smoothstep((p - 0.0008) / 0.0102);

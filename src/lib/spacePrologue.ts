@@ -9,9 +9,7 @@ export interface SpacePrologueFrame {
   lightCoreIntensity: number;
   trailOpacity: number;
   groundPoolOpacity: number;
-  asciiOrbitProgress: number;
   asciiBuildProgress: number;
-  asciiConnectProgress: number;
   asciiOpacity: number;
   beamIntensity: number;
   flashIntensity: number;
@@ -89,11 +87,10 @@ export function samplePrologueLightPoint(flightU: number): {
 
 /**
  * Deterministic 3D choreography for the Empty-Space Prologue:
- * 1. (0.00..0.34) Huge-tail glowing star emerges in empty blackness, camera chases & follows it to the ground (0, -0.36, 0).
- * 2. (0.32..0.41) Star settles on the ground plane, radiating a warm golden ground pool.
- * 3. (0.37..0.64) Diverse ASCII characters orbit gracefully in tilted 3D cosmic rings around the star for several seconds.
- * 4. (0.64..0.84) Orbiting ASCII glyphs rush inward into the 3D box shape and connect each other with luminous filament edges.
- * 5. (0.81..1.00) Light beam & golden fade-glow solidify the connected ASCII lattice into the wrapped kraft box & awaken stars.
+ * 1. (0.00..0.46) Huge-tail glowing star emerges in empty blackness, camera chases & follows it to the ground (0, -0.36, 0).
+ * 2. (0.44..0.58) Star settles on the ground plane, radiating a warm golden ground pool.
+ * 3. (0.54..0.85) Swarming ASCII characters rush from all directions to construct the 3D box inside a golden light beam.
+ * 4. (0.83..1.00) Light burst solidifies the ASCII structure seamlessly into the solid kraft box & awakens the starfield.
  */
 export function computeSpacePrologueFrame(
   prologueProgress: number,
@@ -103,69 +100,62 @@ export function computeSpacePrologueFrame(
   const p = clamp(prologueProgress, 0, 1);
 
   // Beat 1: Star flies across black space and settles cleanly onto ground at y = -0.36
-  const flightU = clamp(p / 0.34, 0, 1);
+  const flightU = clamp(p / 0.46, 0, 1);
   const flightPos = samplePrologueLightPoint(flightU);
   const lightX = flightPos.x;
   const lightY = flightPos.y;
   const lightZ = flightPos.z;
 
   // Glowing star core & massive comet tail
-  const emerge = smoothstep(p / 0.08);
-  const tailFade = 1 - smoothstep((p - 0.32) / 0.07);
-  const starSettleFade = 1 - smoothstep((p - 0.52) / 0.18);
+  const emerge = smoothstep(p / 0.1);
+  const tailFade = 1 - smoothstep((p - 0.43) / 0.09);
+  const starSettleFade = 1 - smoothstep((p - 0.56) / 0.14);
   const lightCoreIntensity = clamp(emerge * starSettleFade, 0, 1);
-  const trailOpacity = clamp(smoothstep((p - 0.03) / 0.08) * tailFade, 0, 1);
+  const trailOpacity = clamp(smoothstep((p - 0.04) / 0.1) * tailFade, 0, 1);
 
   // Warm ground-glow pool blooms around (0, -0.36, 0) once star settles onto floor
-  const groundPoolIn = smoothstep((p - 0.31) / 0.09);
+  const groundPoolIn = smoothstep((p - 0.42) / 0.1);
   const groundPoolOut = 1 - smoothstep((p - 0.78) / 0.18);
   const groundPoolOpacity = clamp(groundPoolIn * groundPoolOut, 0, 1);
 
-  // Beat 3A: ASCII glyphs orbit in 3D rings around the ground star (~3.8s window)
-  const asciiOrbitProgress = clamp((p - 0.35) / 0.47, 0, 1);
-  const asciiEnter = smoothstep((p - 0.37) / 0.06);
-  const asciiCrossfadeOut = 1 - smoothstep((p - 0.85) / 0.13);
+  // Beat 3: ASCII characters rush in from every direction to assemble the 3D box
+  const asciiBuildProgress = smoothstep((p - 0.52) / 0.30);
+  const asciiEnter = smoothstep((p - 0.51) / 0.05);
+  const asciiCrossfadeOut = 1 - smoothstep((p - 0.80) / 0.17);
   const asciiOpacity = clamp(asciiEnter * asciiCrossfadeOut, 0, 1);
 
-  // Beat 3B: Glyphs converge onto box vertices & connect each other with glowing lines
-  const asciiBuildProgress = smoothstep((p - 0.64) / 0.19);
-  const asciiConnectProgress = smoothstep((p - 0.67) / 0.16);
-
-  // Beat 4: Vertical light beam + warm fade-glow crystallizes connected ASCII smoothly into solid box
-  const beamUp = smoothstep((p - 0.80) / 0.08);
-  const beamDown = 1 - smoothstep((p - 0.90) / 0.09);
+  // Beat 4: Vertical light beam + warm fade-glow crystallizes ASCII smoothly into the solid kraft box
+  const beamUp = smoothstep((p - 0.74) / 0.11);
+  const beamDown = 1 - smoothstep((p - 0.89) / 0.11);
   const beamIntensity = clamp(beamUp * beamDown, 0, 1);
 
-  const flashUp = smoothstep((p - 0.83) / 0.07);
-  const flashDown = 1 - smoothstep((p - 0.91) / 0.09);
+  const flashUp = smoothstep((p - 0.77) / 0.08);
+  const flashDown = 1 - smoothstep((p - 0.86) / 0.13);
   const flashIntensity = clamp(flashUp * flashDown * 0.65, 0, 1);
-  const ringProgress = clamp((p - 0.33) / 0.44, 0, 1);
+  const ringProgress = clamp((p - 0.44) / 0.42, 0, 1);
 
-  const spaceReveal = smoothstep((p - 0.83) / 0.15);
-  const boxReveal = smoothstep((p - 0.83) / 0.15);
+  const spaceReveal = smoothstep((p - 0.78) / 0.19);
+  const boxReveal = smoothstep((p - 0.76) / 0.22);
 
-  // Camera chases the glowing star through space, lands smoothly into box hero framing as ASCII rings begin orbiting
+  // Camera chases the glowing star through space, lands looking over ground & assembled ASCII box cleanly into baseCam
   const camPtsX = [-1.95, 3.75, -0.45, 1.15, baseCam.x] as const;
   const camPtsY = [3.55, 3.15, 1.95, 2.28, baseCam.y] as const;
   const camPtsZ = [-10.4, -4.1, 1.9, 5.8, baseCam.z] as const;
 
-  const camTrackU = smoothstep(clamp(p / 0.45, 0, 1));
+  const camTrackU = smoothstep(clamp(p / 0.56, 0, 1));
   const camX = sampleSpline(camPtsX, camTrackU);
   const camY = sampleSpline(camPtsY, camTrackU);
   const camZ = sampleSpline(camPtsZ, camTrackU);
 
-  const lookBlendToBase = smoothstep((p - 0.33) / 0.14);
+  const lookBlendToBase = smoothstep((p - 0.4) / 0.18);
   const lookX = lerp(lightX, baseLook.x, lookBlendToBase);
   const lookY = lerp(lightY, baseLook.y, lookBlendToBase);
   const lookZ = lerp(lightZ, baseLook.z, lookBlendToBase);
 
   const bankRoll =
     -Math.sin(camTrackU * Math.PI * 2.0) * 0.032 * (1 - lookBlendToBase);
-  const flightFov =
-    4.2 * smoothstep(p / 0.12) * (1 - smoothstep((p - 0.30) / 0.16));
-  const orbitFov =
-    7.5 * smoothstep((p - 0.37) / 0.08) * (1 - smoothstep((p - 0.68) / 0.16));
-  const fovDelta = flightFov + orbitFov;
+  const fovDelta =
+    4.2 * smoothstep(p / 0.14) * (1 - smoothstep((p - 0.38) / 0.22));
 
   return {
     prologueProgress: p,
@@ -176,9 +166,7 @@ export function computeSpacePrologueFrame(
     lightCoreIntensity,
     trailOpacity,
     groundPoolOpacity,
-    asciiOrbitProgress,
     asciiBuildProgress,
-    asciiConnectProgress,
     asciiOpacity,
     beamIntensity,
     flashIntensity,

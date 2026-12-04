@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { mountAsciiBoxScene, type BoxSceneController } from '@/engine/boxScene';
 import {
+  createSoundtrackController,
+  type SoundtrackController,
+} from '@/lib/soundtrack';
+import {
   DARSHAN_COVER_DESCRIPTION,
   DARSHAN_LETTER_DESCRIPTION,
 } from '@/lib/darshanPamphletData';
@@ -43,6 +47,8 @@ import type { ScrollStageState } from '@/lib/scrollTimeline';
 import styles from './AsciiBoxStage.module.css';
 
 type StageBeat =
+  | 'prologue'
+  | 'prologueBurst'
   | 'closed'
   | 'unwrapping'
   | 'openingGlow'
@@ -102,6 +108,10 @@ type ReadingFocus =
 
 function resolveHint(beat: StageBeat): string {
   switch (beat) {
+    case 'prologue':
+      return '[ scroll down ]';
+    case 'prologueBurst':
+      return '[ a light awakens... ]';
     case 'closed':
       return '[ scroll down to unwrap ]';
     case 'unwrapping':
@@ -167,81 +177,31 @@ export default function AsciiBoxStage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cosmosRef = useRef<HTMLDivElement | null>(null);
   const controllerRef = useRef<BoxSceneController | null>(null);
+  const soundtrackRef = useRef<SoundtrackController | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
-  const lastUiRef = useRef<{
-    beat: StageBeat;
-    readingFocus: ReadingFocus;
-    prologueDone: boolean;
-  }>({
-    beat: 'closed',
+  const lastUiRef = useRef<{ beat: StageBeat; readingFocus: ReadingFocus }>({
+    beat: 'prologue',
     readingFocus: 'none',
-    prologueDone: false,
   });
-  const prologueDoneRef = useRef(false);
 
-  const [beat, setBeat] = useState<StageBeat>('closed');
+  const [beat, setBeat] = useState<StageBeat>('prologue');
   const [readingFocus, setReadingFocus] = useState<ReadingFocus>('none');
-  const [isPrologueDone, setIsPrologueDone] = useState(false);
   const [webglError, setWebglError] = useState(false);
 
-  const syncScrollToController = useCallback(() => {
+  const syncScrollToController = useCallback((notifyAudio = false) => {
     const controller = controllerRef.current;
     if (!controller) return;
-    if (!prologueDoneRef.current) {
-      if (window.scrollY !== 0) {
-        window.scrollTo(0, 0);
-      }
-      controller.setScrollProgress(0);
-      return;
-    }
     const maxScroll = Math.max(
       1,
       document.documentElement.scrollHeight - window.innerHeight
     );
-    const progress = window.scrollY / maxScroll;
+    const scrollY = window.scrollY;
+    const progress = scrollY / maxScroll;
     controller.setScrollProgress(progress);
-  }, []);
-
-  useEffect(() => {
-    if (isPrologueDone) return;
-
-    const prevHtmlOverflowY = document.documentElement.style.overflowY;
-    const prevBodyOverflowY = document.body.style.overflowY;
-    document.documentElement.style.overflowY = 'hidden';
-    document.body.style.overflowY = 'hidden';
-    if (window.scrollY !== 0) {
-      window.scrollTo(0, 0);
+    if (notifyAudio) {
+      soundtrackRef.current?.notifyScroll(scrollY, progress);
     }
-
-    const blockWheelOrTouch = (event: Event) => {
-      event.preventDefault();
-    };
-    const blockScrollKeys = (event: KeyboardEvent) => {
-      if (
-        event.key === ' ' ||
-        event.key === 'ArrowDown' ||
-        event.key === 'ArrowUp' ||
-        event.key === 'PageDown' ||
-        event.key === 'PageUp' ||
-        event.key === 'Home' ||
-        event.key === 'End'
-      ) {
-        event.preventDefault();
-      }
-    };
-
-    window.addEventListener('wheel', blockWheelOrTouch, { passive: false });
-    window.addEventListener('touchmove', blockWheelOrTouch, { passive: false });
-    window.addEventListener('keydown', blockScrollKeys);
-
-    return () => {
-      document.documentElement.style.overflowY = prevHtmlOverflowY;
-      document.body.style.overflowY = prevBodyOverflowY;
-      window.removeEventListener('wheel', blockWheelOrTouch);
-      window.removeEventListener('touchmove', blockWheelOrTouch);
-      window.removeEventListener('keydown', blockScrollKeys);
-    };
-  }, [isPrologueDone]);
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -345,59 +305,55 @@ export default function AsciiBoxStage() {
         nextBeat = 'openingGlow';
       } else if (stage.ribbonUnwrapProgress > 0.04) {
         nextBeat = 'unwrapping';
+      } else if (stage.prologueProgress < 0.52) {
+        nextBeat = 'prologue';
+      } else if (stage.boxRevealProgress < 0.96) {
+        nextBeat = 'prologueBurst';
       }
-
-      const nextPrologueDone =
-        stage.prologueProgress >= 0.996 && stage.boxRevealProgress >= 0.995;
 
       const nextFocus: ReadingFocus = stage.isReadingSignature
         ? 'signature'
         : stage.isReadingTenthLetter
           ? 'tenthLetter'
-        : stage.isReadingTenthCover
-          ? 'tenthCover'
-          : stage.isReadingNinthBack
-            ? 'ninthBack'
-            : stage.isReadingNinthFront
-              ? 'ninthFront'
-          : stage.isReadingEighthBack
-            ? 'eighthBack'
-            : stage.isReadingEighthFront
-              ? 'eighthFront'
-              : stage.isReadingSeventhBack
-                ? 'seventhBack'
-                : stage.isReadingSeventhFront
-                  ? 'seventhFront'
-                  : stage.isReadingSixthBack
-                    ? 'sixthBack'
-                    : stage.isReadingSixthFront
-                      ? 'sixthFront'
-                      : stage.isReadingFifthBack
-                        ? 'fifthBack'
-                        : stage.isReadingFifthFront
-                          ? 'fifthFront'
-                          : stage.isReadingFourthLetter
-                            ? 'fourthLetter'
-                            : stage.isReadingFourthCover
-                              ? 'fourthCover'
-                              : stage.isReadingThirdBack
-                                ? 'thirdBack'
-                                : stage.isReadingThirdFront
-                                  ? 'thirdFront'
-                                  : stage.isReadingSecondBack
-                                    ? 'secondBack'
-                                    : stage.isReadingSecondFront
-                                      ? 'secondFront'
-                                      : stage.isReadingCover || stage.isReadingLetter
-                                        ? 'trikala'
-                                        : 'none';
+          : stage.isReadingTenthCover
+            ? 'tenthCover'
+            : stage.isReadingNinthBack
+              ? 'ninthBack'
+              : stage.isReadingNinthFront
+                ? 'ninthFront'
+                : stage.isReadingEighthBack
+                  ? 'eighthBack'
+                  : stage.isReadingEighthFront
+                    ? 'eighthFront'
+                    : stage.isReadingSeventhBack
+                      ? 'seventhBack'
+                      : stage.isReadingSeventhFront
+                        ? 'seventhFront'
+                        : stage.isReadingSixthBack
+                          ? 'sixthBack'
+                          : stage.isReadingSixthFront
+                            ? 'sixthFront'
+                            : stage.isReadingFifthBack
+                              ? 'fifthBack'
+                              : stage.isReadingFifthFront
+                                ? 'fifthFront'
+                                : stage.isReadingFourthLetter
+                                  ? 'fourthLetter'
+                                  : stage.isReadingFourthCover
+                                    ? 'fourthCover'
+                                    : stage.isReadingThirdBack
+                                      ? 'thirdBack'
+                                      : stage.isReadingThirdFront
+                                        ? 'thirdFront'
+                                        : stage.isReadingSecondBack
+                                          ? 'secondBack'
+                                          : stage.isReadingSecondFront
+                                            ? 'secondFront'
+                                            : stage.isReadingCover || stage.isReadingLetter
+                                              ? 'trikala'
+                                              : 'none';
 
       const prev = lastUiRef.current;
-      if (prev.prologueDone !== nextPrologueDone) {
-        prev.prologueDone = nextPrologueDone;
-        prologueDoneRef.current = nextPrologueDone;
-        setIsPrologueDone(nextPrologueDone);
-      }
       if (prev.beat !== nextBeat) {
         prev.beat = nextBeat;
         setBeat(nextBeat);
@@ -408,36 +364,41 @@ export default function AsciiBoxStage() {
       }
     };
 
+    const soundtrack = createSoundtrackController();
+    soundtrackRef.current = soundtrack;
+
     try {
       controller = mountAsciiBoxScene(canvas, handleStageChange);
       controllerRef.current = controller;
-      syncScrollToController();
+      syncScrollToController(false);
     } catch {
       errorRaf = requestAnimationFrame(() => setWebglError(true));
     }
 
-    const handleScroll = () => syncScrollToController();
+    const handleScroll = () => syncScrollToController(true);
+    const handleResize = () => syncScrollToController(false);
     window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
 
     return () => {
       cancelAnimationFrame(errorRaf);
       window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
+      window.removeEventListener('resize', handleResize);
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       controllerRef.current = null;
       controller?.dispose();
+      soundtrackRef.current = null;
+      soundtrack.dispose();
     };
   }, [syncScrollToController]);
 
   const scrollToNextBeat = useCallback(() => {
-    if (!prologueDoneRef.current) return;
     const maxScroll = Math.max(
       1,
       document.documentElement.scrollHeight - window.innerHeight
     );
     const current = window.scrollY / maxScroll;
-    let targetRatio = 0.095;
+    let targetRatio = 0.082;
     if (current >= 0.992) {
       targetRatio = 0;
     } else if (current >= 0.974) {
@@ -484,13 +445,16 @@ export default function AsciiBoxStage() {
       targetRatio = 0.217;
     } else if (current >= 0.146) {
       targetRatio = 0.181;
-    } else if (current >= 0.095) {
+    } else if (current >= 0.1) {
       targetRatio = 0.151;
+    } else if (current >= 0.082) {
+      targetRatio = 0.167;
     }
     window.scrollTo({
       top: Math.round(targetRatio * maxScroll),
       behavior: 'smooth',
     });
+    soundtrackRef.current?.notifyScroll(Math.max(2, window.scrollY), Math.max(targetRatio, current));
   }, []);
 
   const handlePointerMove = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -510,6 +474,7 @@ export default function AsciiBoxStage() {
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
         scrollToNextBeat();
@@ -529,9 +494,7 @@ export default function AsciiBoxStage() {
   }
 
   return (
-    <div
-      className={`${styles.scrollTrack} ${!isPrologueDone ? styles.scrollTrackLocked : ''}`}
-    >
+    <div className={styles.scrollTrack}>
       <main
         className={styles.stickyStage}
         role="region"
@@ -550,53 +513,47 @@ export default function AsciiBoxStage() {
               ? 'Signed in cursive: Ahammed Yusuf B.'
               : readingFocus === 'tenthLetter'
                 ? DARSHAN_LETTER_DESCRIPTION
-              : readingFocus === 'tenthCover'
-                ? DARSHAN_COVER_DESCRIPTION
-                : readingFocus === 'ninthBack'
-                  ? LOTUS_BACK_DESCRIPTION
-                  : readingFocus === 'ninthFront'
-                ? LOTUS_FRONT_DESCRIPTION
-                : readingFocus === 'eighthBack'
-                  ? LEG_BACK_DESCRIPTION
-                  : readingFocus === 'eighthFront'
-                    ? LEG_FRONT_DESCRIPTION
-                    : readingFocus === 'seventhBack'
-                      ? DUSK_BACK_DESCRIPTION
-                      : readingFocus === 'seventhFront'
-                        ? DUSK_FRONT_DESCRIPTION
-                        : readingFocus === 'sixthBack'
-                          ? FACE_BACK_DESCRIPTION
-                          : readingFocus === 'sixthFront'
-                            ? FACE_FRONT_DESCRIPTION
-                            : readingFocus === 'fifthBack'
-                              ? THRESHOLD_BACK_DESCRIPTION
-                              : readingFocus === 'fifthFront'
-                                ? THRESHOLD_FRONT_DESCRIPTION
-                                : readingFocus === 'fourthLetter'
-                                  ? DEVI_LETTER_DESCRIPTION
-                                  : readingFocus === 'fourthCover'
-                                    ? DEVI_COVER_DESCRIPTION
-                                    : readingFocus === 'thirdBack'
-                                      ? FLUTE_BACK_DESCRIPTION
-                                      : readingFocus === 'thirdFront'
-                                        ? FLUTE_FRONT_DESCRIPTION
-                                        : readingFocus === 'secondBack'
-                                          ? TWO_POINTS_BACK_DESCRIPTION
-                                          : readingFocus === 'secondFront'
-                                            ? TWO_POINTS_FRONT_DESCRIPTION
-                                            : TRIKALA_ACCESSIBLE_TEXT}
+                : readingFocus === 'tenthCover'
+                  ? DARSHAN_COVER_DESCRIPTION
+                  : readingFocus === 'ninthBack'
+                    ? LOTUS_BACK_DESCRIPTION
+                    : readingFocus === 'ninthFront'
+                      ? LOTUS_FRONT_DESCRIPTION
+                      : readingFocus === 'eighthBack'
+                        ? LEG_BACK_DESCRIPTION
+                        : readingFocus === 'eighthFront'
+                          ? LEG_FRONT_DESCRIPTION
+                          : readingFocus === 'seventhBack'
+                            ? DUSK_BACK_DESCRIPTION
+                            : readingFocus === 'seventhFront'
+                              ? DUSK_FRONT_DESCRIPTION
+                              : readingFocus === 'sixthBack'
+                                ? FACE_BACK_DESCRIPTION
+                                : readingFocus === 'sixthFront'
+                                  ? FACE_FRONT_DESCRIPTION
+                                  : readingFocus === 'fifthBack'
+                                    ? THRESHOLD_BACK_DESCRIPTION
+                                    : readingFocus === 'fifthFront'
+                                      ? THRESHOLD_FRONT_DESCRIPTION
+                                      : readingFocus === 'fourthLetter'
+                                        ? DEVI_LETTER_DESCRIPTION
+                                        : readingFocus === 'fourthCover'
+                                          ? DEVI_COVER_DESCRIPTION
+                                          : readingFocus === 'thirdBack'
+                                            ? FLUTE_BACK_DESCRIPTION
+                                            : readingFocus === 'thirdFront'
+                                              ? FLUTE_FRONT_DESCRIPTION
+                                              : readingFocus === 'secondBack'
+                                                ? TWO_POINTS_BACK_DESCRIPTION
+                                                : readingFocus === 'secondFront'
+                                                  ? TWO_POINTS_FRONT_DESCRIPTION
+                                                  : TRIKALA_ACCESSIBLE_TEXT}
           </p>
         )}
-        <p
-          className={`${styles.hint} ${!isPrologueDone ? styles.hintHidden : ''}`}
-          aria-hidden="true"
-        >
+        <p className={styles.hint} aria-hidden="true">
           {resolveHint(beat)}
         </p>
-        <div
-          className={`${styles.progressTrack} ${!isPrologueDone ? styles.progressHidden : ''}`}
-          aria-hidden="true"
-        >
+        <div className={styles.progressTrack} aria-hidden="true">
           <div ref={progressBarRef} className={styles.progressFill} />
         </div>
       </main>
