@@ -1,6 +1,6 @@
 # Sarga
 
-**Sarga** (*creation / unfolding*) is a scroll-driven 3D-to-ASCII web experience built with Next.js, TypeScript, Three.js, Anime.js, custom WebGL2 shaders, and a subtle scroll-triggered soundtrack, designed for private deployment on Vercel.
+**Sarga** (*creation / unfolding*) is a scroll-driven 3D-to-ASCII web experience built with Next.js, TypeScript, Three.js, Anime.js, custom WebGL2 shaders, and a subtle scroll-triggered soundtrack, designed for deployment on Vercel.
 
 ---
 
@@ -31,7 +31,7 @@ Every interaction unfolds along a single continuous vertical scroll track (`5050
 - **3D & Shaders**: Three.js, custom GLSL ASCII & glow effects
 - **Motion & Timeline**: Anime.js + deterministic scroll-progress kinematics
 - **Testing & Quality**: Vitest, ESLint, `tsc --noEmit`
-- **Hosting Target**: Vercel (static media assets in `public/` + dynamic secret route)
+- **Hosting Target**: Vercel
 
 ---
 
@@ -42,11 +42,11 @@ Every interaction unfolds along a single continuous vertical scroll track (`5050
 │   ├── audio/          # Background soundtrack served at /audio/soundtrack.mp3
 │   └── images/         # Artwork textures mapped onto keepsake cards
 ├── src/
-│   ├── app/            # Next.js App Router pages, robots config, and /s/[slug] gate
+│   ├── app/            # Next.js App Router root page, layout, and 404 fallback
 │   ├── components/     # AsciiBoxStage client container, accessibility copy, and styles
 │   ├── engine/         # Three.js scene controller, geometries, actors, and ASCII shaders
-│   └── lib/            # Pure scroll timeline, kinematics, pamphlet metadata, soundtrack, auth
-└── tests/              # Vitest unit tests covering timeline, math, data, route auth, and audio
+│   └── lib/            # Pure scroll timeline, kinematics, pamphlet metadata, and soundtrack
+└── tests/              # Vitest unit tests covering timeline, math, data, and audio
 ```
 
 ---
@@ -59,24 +59,15 @@ Every interaction unfolds along a single continuous vertical scroll track (`5050
    npm install
    ```
 
-2. **Configure the private route secret in `.env.local`**:
-
-   ```bash
-   cp .env.example .env.local
-   npm run generate-secret
-   ```
-
-   Set the generated token as `SURPRISE_SECRET_SLUG=<generated-token>` inside `.env.local`.
-
-3. **Start the development server**:
+2. **Start the development server**:
 
    ```bash
    npm run dev
    ```
 
-4. **Open the secret route**:
-   - Visit `http://localhost:3000/s/<SURPRISE_SECRET_SLUG>`.
-   - Requests to `/` or any invalid slug intentionally return a blank black `404` page.
+3. **Open the app**:
+   - Visit `http://localhost:3000/` in your browser.
+   - All other paths resolve cleanly to a minimal `404` page.
 
 ---
 
@@ -90,20 +81,11 @@ Every interaction unfolds along a single continuous vertical scroll track (`5050
 | `npm test` | Run the Vitest unit test suite |
 | `npm run typecheck` | Run strict TypeScript type checking |
 | `npm run lint` | Run ESLint across the repository |
-| `npm run generate-secret` | Generate a cryptographically random URL-safe slug |
 
 ---
 
-## Private Hosting on Vercel
+## Deploying on Vercel
 
-1. Push this repository to a **private** Git repository.
+1. Push this repository to GitHub.
 2. Import the repository into **Vercel**.
-3. In **Project Settings → Environment Variables**, add:
-   - `SURPRISE_SECRET_SLUG`: your private unguessable slug (for example from `npm run generate-secret`).
-4. Deploy and share only `https://<your-project>.vercel.app/s/<SURPRISE_SECRET_SLUG>`.
-
-### Privacy Safeguards Built In
-
-- **Constant-Time Slug Verification**: `/s/[slug]` compares the URL parameter against `SURPRISE_SECRET_SLUG` via Node’s `timingSafeEqual` ([`secretRoute.ts`](src/lib/secretRoute.ts)).
-- **Crawler Blocking**: Disallowed in `/robots.txt` and guarded by `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` headers in [`next.config.ts`](next.config.ts).
-- **Minimal Title & Referrer Protection**: Intentional blank metadata title paired with `Referrer-Policy: no-referrer` so the secret URL path does not leak in outbound referrer headers.
+3. Deploy directly — no environment variables are required, and the experience is served cleanly from `/` (`https://<your-project>.vercel.app/`).

@@ -1,5 +1,5 @@
 {
-  "name": "always-surprise",
+  "name": "sarga",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -8,8 +8,7 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "generate-secret": "node -e \"console.log(require('crypto').randomBytes(18).toString('base64url'))\""
+    "test": "vitest run"
   },
   "dependencies": {
     "animejs": "^4.5.0",

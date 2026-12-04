@@ -1,5 +1,5 @@
-import { notFound } from 'next/navigation';
+import AsciiBoxStage from '@/components/AsciiBoxStage';
 
-export default function RootPage() {
-  notFound();
+export default function HomePage() {
+  return <AsciiBoxStage />;
 }

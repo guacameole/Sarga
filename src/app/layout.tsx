@@ -39,18 +39,8 @@ const trikalaDevaFont = Kalam({
 });
 
 export const metadata: Metadata = {
-  title: ' ',
-  description: '',
-  robots: {
-    index: false,
-    follow: false,
-    nocache: true,
-    googleBot: {
-      index: false,
-      follow: false,
-      noimageindex: true,
-    },
-  },
+  title: 'Sarga',
+  description: 'A scroll-driven 3D-to-ASCII keepsake experience.',
 };
 
 export const viewport: Viewport = {
